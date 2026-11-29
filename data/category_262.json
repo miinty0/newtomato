@@ -2,7 +2,7 @@
   "update_time": "2026-04-17 15:32:54",
   "update_date": "2026-04-17",
   "category_id": 262,
-  "total_count": 10,
+  "total_count": 9,
   "books": [
     {
       "hot_rank": 1,
@@ -173,21 +173,6 @@
       "last_chapter_time": "1776394103",
       "rank_change": "new",
       "first_chapter_time": 1773300338
-    },
-    {
-      "hot_rank": 26,
-      "book_id": "7601454221438749721",
-      "book_name": "国运求生：开局抽取幻想天赋",
-      "author": "咸蛋零",
-      "tags": [
-        "都市脑洞"
-      ],
-      "abstract": "【国运求生+直播+基建+种田+荒野求生+无女主】\n林羽穿越蓝星，国运求生突然降临！\n每个国家随机选择一位选手进入异界进行求生\n选手们在异界界狩猎的资源，献祭祭坛，获取积分。\n积分每一个月进行结算，\n排名高者，所在国度获取奖励\n排名低者，所在国度随机获取惩罚\n选手们的表现将直接影响到一个国家的兴旺！\n……",
-      "status": "Ongoing",
-      "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/83cfb08a4b2a4ab05b9fa11b60031d59",
-      "last_chapter_time": "1775119311",
-      "rank_change": "new",
-      "first_chapter_time": 1769995533
     }
   ]
 }
