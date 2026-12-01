@@ -708,10 +708,10 @@ function fqRankingBatchScopes(mode) {
   if (mode === 'scope') return [fqRankingRunScope()];
   const types = mode === 'all' ? [...fqRankEl('fq-ranking-type').options].map(option => option.value) : [fqRankEl('fq-ranking-type').value];
   return types.filter(type => type !== 'app-205').flatMap(type => {
-    if (type === 'app-200') return ['2', '1', '0'].map(gender => fqRankingStandardScope(type, 'special', gender));
+    if (type === 'app-200') return ['2', '0', '1'].map(gender => fqRankingStandardScope(type, 'special', gender));
     if (type.startsWith('app-')) return ['daily', 'weekly', 'monthly'].flatMap(period =>
-      ['2', '1', '0'].map(gender => fqRankingStandardScope(type, period, gender)));
-    if (['reading', 'new'].includes(type)) return ['1', '0'].flatMap(gender =>
+      ['2', '0', '1'].map(gender => fqRankingStandardScope(type, period, gender)));
+    if (['reading', 'new'].includes(type)) return ['0', '1'].flatMap(gender =>
       (fqRankingCategories[gender === '0' ? 'female' : 'male'] || []).map(row => ({ type, period: 'web', gender, categoryId: String(row.id) })));
     return [{ type }];
   });
