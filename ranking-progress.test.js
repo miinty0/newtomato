@@ -146,10 +146,11 @@ function batchEnvironment() {
 test('batch scopes cover nine APP combinations, three peak subtabs and every supported web category', () => {
   const e = batchEnvironment();
   assert.equal(vm.runInContext("fqRankingBatchScopes('board').length", e.ctx), 9);
+  assert.equal(vm.runInContext("fqRankingBatchScopes('board').map(s=>s.period+':'+s.gender).join(',')", e.ctx),'daily:2,daily:0,daily:1,weekly:2,weekly:0,weekly:1,monthly:2,monthly:0,monthly:1');
   e.nodes['fq-ranking-type'].value='app-200';
   assert.equal(vm.runInContext("fqRankingBatchScopes('board').map(s=>s.subTab).sort().join(',')", e.ctx),'1,4,5');
   e.nodes['fq-ranking-type'].value='reading';
-  assert.equal(vm.runInContext("fqRankingBatchScopes('board').map(s=>s.gender+':'+s.categoryId).join(',')", e.ctx),'1:24,1:25,0:26');
+  assert.equal(vm.runInContext("fqRankingBatchScopes('board').map(s=>s.gender+':'+s.categoryId).join(',')", e.ctx),'0:26,1:24,1:25');
   assert.equal(vm.runInContext("new Set(fqRankingBatchScopes('all').map(fqRankingScopeKey)).size === fqRankingBatchScopes('all').length",e.ctx),true);
 });
 test('batch exhausts source pages, carries sessions, deduplicates and checks only completed scopes', async () => {
