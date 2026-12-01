@@ -1204,6 +1204,10 @@
       <button id="idscore-clear" class="btn btn-outline" onclick="fqIdScoreClear()">Xóa kết quả</button>
     </div>
     <p id="idscore-info" class="section-meta" role="status" style="margin:12px 0">Chưa chạy. Kết quả tự xếp score từ cao xuống thấp; N/A và lỗi ở cuối.</p>
+    <div id="idscore-read-bar" class="read-submit-bar" style="display:none">
+      Đã đánh dấu <strong id="idscore-marked-count">0</strong> truyện.
+      <button class="btn btn-success btn-sm" onclick="fqIdScoreSubmitRead()">✓ Lưu danh sách đã đọc</button>
+    </div>
     <div id="idscore-pages" class="pagination"></div>
     <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;text-align:left">
       <thead><tr><th>STT</th><th>Truyện / thông tin API</th><th>Score</th><th>Kết quả</th></tr></thead>
@@ -1639,7 +1643,7 @@ async function ghDispatchWorkflow(workflowId, inputs = {}) {
 
 
 // Read list helpers
-const pendingRead = { rankings: new Set(), daily: new Set(), category: new Set(), rankcat: new Set(), special: new Set() };
+const pendingRead = { rankings: new Set(), daily: new Set(), category: new Set(), rankcat: new Set(), special: new Set(), idscore: new Set() };
 let homeReadSaving = false;
 const cleanupQueuedIds = new Set();
 let cleanupActivePromise = null;
@@ -4828,7 +4832,7 @@ loadConfig();
 </script>
 <script src="ranking-utils.js?v=20261023-bulk"></script>
 <script src="ranking-tab.js?v=20261128-cleanup-policy"></script>
-<script src="id-score-tab.js?v=16"></script>
+<script src="id-score-tab.js?v=17"></script>
 <script src="read-removal.js"></script>
 </body>
 </html>
