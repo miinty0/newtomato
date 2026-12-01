@@ -153,6 +153,18 @@ test('batch scopes cover nine APP combinations, three peak subtabs and every sup
   assert.equal(vm.runInContext("fqRankingBatchScopes('board').map(s=>s.gender+':'+s.categoryId).join(',')", e.ctx),'0:26,1:24,1:25');
   assert.equal(vm.runInContext("new Set(fqRankingBatchScopes('all').map(fqRankingScopeKey)).size === fqRankingBatchScopes('all').length",e.ctx),true);
 });
+test('all ranking scopes scan female, shared, then male while preserving board order', () => {
+  const e = batchEnvironment();
+  e.nodes['fq-ranking-type'].options = ['app-101','app-200','peak','editor','reading','new','landing'].map(value => ({value}));
+  const actual = vm.runInContext("fqRankingBatchScopes('all').map(s=>s.type+':'+(s.period||'')+':'+(s.gender||'')+':'+(s.categoryId||'')).join('|')", e.ctx);
+  assert.equal(actual, [
+    'app-101:daily:0:0','app-101:weekly:0:0','app-101:monthly:0:0','app-200:special:0:0',
+    'editor:::','reading:web:0:26','new:web:0:26',
+    'app-101:daily:2:0','app-101:weekly:2:0','app-101:monthly:2:0','app-200:special:2:0','peak:::','landing:::',
+    'app-101:daily:1:0','app-101:weekly:1:0','app-101:monthly:1:0','app-200:special:1:0',
+    'reading:web:1:24','reading:web:1:25','new:web:1:24','new:web:1:25'
+  ].join('|'));
+});
 test('batch exhausts source pages, carries sessions, deduplicates and checks only completed scopes', async () => {
   const e = batchEnvironment(), calls=[];
   e.ctx.fqRankRequest = async (_,p) => {
