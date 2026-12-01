@@ -707,7 +707,7 @@ function fqRankingBatchScopes(mode) {
   if (mode === 'retry') return fqRankingBatch.remaining.filter(scope => scope.type !== 'app-205');
   if (mode === 'scope') return [fqRankingRunScope()];
   const types = mode === 'all' ? [...fqRankEl('fq-ranking-type').options].map(option => option.value) : [fqRankEl('fq-ranking-type').value];
-  return types.filter(type => type !== 'app-205').flatMap(type => {
+  const scopes = types.filter(type => type !== 'app-205').flatMap(type => {
     if (type === 'app-200') return ['2', '0', '1'].map(gender => fqRankingStandardScope(type, 'special', gender));
     if (type.startsWith('app-')) return ['daily', 'weekly', 'monthly'].flatMap(period =>
       ['2', '0', '1'].map(gender => fqRankingStandardScope(type, period, gender)));
@@ -715,6 +715,10 @@ function fqRankingBatchScopes(mode) {
       (fqRankingCategories[gender === '0' ? 'female' : 'male'] || []).map(row => ({ type, period: 'web', gender, categoryId: String(row.id) })));
     return [{ type }];
   });
+  if (mode !== 'all') return scopes;
+  // Stable grouping: all female boards, then shared boards, then male boards.
+  const group = scope => scope.type === 'editor' || scope.gender === '0' ? 0 : scope.gender === '1' ? 2 : 1;
+  return [0, 1, 2].flatMap(priority => scopes.filter(scope => group(scope) === priority));
 }
 function fqRankingBatchLabel(scope) {
   const option = [...fqRankEl('fq-ranking-type').options].find(row => row.value === scope.type);
