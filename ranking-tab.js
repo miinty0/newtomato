@@ -418,7 +418,7 @@ function fqRankingChanged(resetCategory = false) {
   booksPage.rankings = 1;
   if (fqRankingSnapshot?.[type]) {
     const snapshot = fqRankingSnapshot[type];
-    fqRankingState.books = FqRankings.unique(snapshot.books).map(fqRankingApplyFirstTime);
+    fqRankingState.books = FqRankings.unique(snapshot.books).filter(book => !fqRankingAlreadyRead(book)).map(fqRankingApplyFirstTime);
     fqRankEl('fq-ranking-info').textContent = `${FQ_RANK_TITLES[type] || fqRankSectionName(snapshot.title)} · Snapshot ${fqRankingSnapshot.fetched_at} · ${fqRankingState.books.length} truyện. Kết nối Fanqie để làm mới.`;
   } else fqRankEl('fq-ranking-info').textContent = 'Kết nối tab Fanqie rồi bấm “Lấy danh sách mới”.';
   fqRenderRankingChecks();
@@ -479,19 +479,20 @@ async function fqFetchRankings(append, targetOverride) {
       if (!Array.isArray(result.books)) throw new Error('Phản hồi thiếu danh sách; giữ dữ liệu cũ.');
       const entries = Array.isArray(result.entries) ? result.entries : [];
       const entryMode = entries.length > 0 || continuation && fqRankingState.entries.length > 0;
-      const incoming = entryMode ? entries : FqRankings.unique(result.books, offset).map(fqRankingApplyFirstTime);
-      const signature = (entryMode ? 'entries:' : 'books:') + incoming.map(row => row.id || row.book_id).join('|');
-      if (incoming.length && signatures.has(signature)) {
+      const rawIncoming = entryMode ? entries : FqRankings.unique(result.books, offset);
+      const signature = (entryMode ? 'entries:' : 'books:') + rawIncoming.map(row => row.id || row.book_id).join('|');
+      if (rawIncoming.length && signatures.has(signature)) {
         fqRankingState.more = false; failure = 'API lặp lại trang; đã dừng tải.'; break;
       }
       signatures.add(signature);
-      const previous = continuation ? (entryMode ? fqRankingState.entries : fqRankingState.books) : [];
+      const incoming = entryMode ? rawIncoming : rawIncoming.filter(book => !fqRankingAlreadyRead(book)).map(fqRankingApplyFirstTime);
+      const previous = continuation ? (entryMode ? fqRankingState.entries : fqRankingState.books.filter(book => !fqRankingAlreadyRead(book))) : [];
       const seen = new Set();
       const merged = [...previous, ...incoming].filter(row => { const id = row.id || row.book_id; return !seen.has(id) && seen.add(id); });
       if (entryMode) { fqRankingState.entries = merged; fqRankingState.books = []; }
       else { fqRankingState.books = merged; fqRankingState.entries = []; }
       const next = Number(result.next_offset);
-      fqRankingState.more = Boolean(result.has_more) && Number.isFinite(next) && next > offset && incoming.length > 0;
+      fqRankingState.more = Boolean(result.has_more) && Number.isFinite(next) && next > offset && rawIncoming.length > 0;
       fqRankingState.next = Number.isFinite(next) ? next : offset;
       fqRankingState.session = session = result.session_id || session;
       fqRankingState.version = version = result.rank_version || version;
@@ -526,7 +527,7 @@ function fqSelectRankingSection(index) {
   if (!section) return;
   fqRankingState.section = index;
   fqRankingState.entries = [];
-  fqRankingState.books = FqRankings.unique(section.books || []).map(fqRankingApplyFirstTime);
+  fqRankingState.books = FqRankings.unique(section.books || []).filter(book => !fqRankingAlreadyRead(book)).map(fqRankingApplyFirstTime);
   fqQueueRankingFirstTimes(fqRankingState.books);
   booksPage.rankings = 1;
   fqRankEl('fq-ranking-info').textContent = `${fqRankSectionName(section.title, index)} · ${fqRankingState.books.length} truyện · danh sách rút gọn từ trang tìm kiếm`;
@@ -561,9 +562,13 @@ function fqRankPendingReadHidden(bookId) {
   }
   return false;
 }
+function fqRankingAlreadyRead(book) {
+  const id = String(book.book_id ?? book.bookId ?? '');
+  return fqRankingReadSet.has(id) || automaticReadHidden.has(id);
+}
 function fqRankingBookAllowed(book) {
   const id = String(book.book_id);
-  return !fqRankingReadSet.has(id) && !automaticReadHidden.has(id) && !fqRankPendingReadHidden(id) &&
+  return !fqRankingAlreadyRead(book) && !fqRankPendingReadHidden(id) &&
     !FqRankings.cleanupReason(book, fqRankingKeywords, fqRankingCleanupPolicy?.lastYear ?? 2024) &&
     !(fqRankingCleanupPolicy && FqRankings.updateYear(book.first_chapter_time) !== null && FqRankings.updateYear(book.first_chapter_time) <= fqRankingCleanupPolicy.firstYear) &&
     (!fqRankingKeywords.length || book.abstract_verified);
@@ -759,7 +764,7 @@ async function fqRunRankingBatch(mode) {
   fqRankingState.more = false;
   const union = new Map();
   if (mode === 'retry') {
-    for (const book of fqRankingState.books) union.set(String(book.book_id), book);
+    for (const book of fqRankingState.books) if (!fqRankingAlreadyRead(book)) union.set(String(book.book_id), book);
   } else {
     fqRankingBatch.serial++;
     fqRankingBatch.total = scopes.length;
@@ -782,8 +787,12 @@ async function fqRunRankingBatch(mode) {
   const runDay = fqRankingProgressDay();
   const failures = [];
   let index = 0, connectionPaused = false;
+  const pruneReadUnion = () => {
+    for (const [id, book] of union) if (fqRankingAlreadyRead(book)) union.delete(id);
+  };
   const addBooks = async raw => {
-    for (const book of FqRankings.unique(raw || []).map(fqRankingApplyFirstTime)) {
+    pruneReadUnion();
+    for (const book of FqRankings.unique(raw || []).filter(book => !fqRankingAlreadyRead(book)).map(fqRankingApplyFirstTime)) {
       const previous = union.get(book.book_id);
       // Do not discard a verified abstract when another ranking lacks it.
       union.set(book.book_id, previous?.abstract_verified && !book.abstract_verified ? previous : book);
@@ -794,6 +803,8 @@ async function fqRunRankingBatch(mode) {
     // Score and draw each received page before requesting the next source page.
     // Keep the page visible and reuse the same scan as the union grows.
     await Promise.race([qualifiedScoreScans.get('rankings')?.scanPromise, stopped]);
+    pruneReadUnion();
+    fqRankingState.books = [...union.values()];
   };
   try {
     await Promise.race([fqLoadRankingFilters(), stopped]);
@@ -809,7 +820,7 @@ async function fqRunRankingBatch(mode) {
       let scopeComplete = false, estimatedPages = 0;
       try {
         do {
-          fqRankEl('fq-ranking-batch-info').textContent = `${mode === 'retry' ? 'Đang chạy tiếp' : 'Đang chạy'} ${index + 1}/${scopes.length} · ${fqRankingBatchLabel(scope)} · offset ${offset} · ${union.size} ID duy nhất`;
+          fqRankEl('fq-ranking-batch-info').textContent = `${mode === 'retry' ? 'Đang chạy tiếp' : 'Đang chạy'} ${index + 1}/${scopes.length} · ${fqRankingBatchLabel(scope)} · offset ${offset} · ${union.size} ID chưa Read duy nhất`;
           const isApp = scope.type.startsWith('app-');
           const result = await fqRankRequest(isApp ? 'app-rank-list' : scope.type === 'landing' ? 'search-landing' : 'rank-list', isApp ? {
             algoType: Number(scope.type.slice(4)), offset, categoryId: 0, gender: Number(scope.gender),
@@ -884,8 +895,10 @@ async function fqRunRankingBatch(mode) {
     fqRankingState.loaded = true;
     fqRankingState.paused = true;
     fqRankingBatchControls(false);
+    pruneReadUnion();
+    fqRankingState.books = [...union.values()];
     const status = connectionPaused ? 'Đã tạm dừng do mất phản hồi' : signal.aborted ? 'Đã dừng lấy bảng' : 'Kết thúc lượt chạy';
-    fqRankEl('fq-ranking-batch-info').textContent = `${status} · thành công ${fqRankingBatch.completed}/${fqRankingBatch.total} mục · ${union.size} ID duy nhất · ${fqRankingBatch.remaining.length} mục lỗi/chưa xong` + fqRankingFailureSummary(failures) +
+    fqRankEl('fq-ranking-batch-info').textContent = `${status} · thành công ${fqRankingBatch.completed}/${fqRankingBatch.total} mục · ${union.size} ID chưa Read duy nhất · ${fqRankingBatch.remaining.length} mục lỗi/chưa xong` + fqRankingFailureSummary(failures) +
       (connectionPaused ? ' · Khi kết nối ổn định, bấm “Thử lại mục lỗi / chưa xong” để chạy tiếp.' : '');
     window.fqRankingBatchErrors = failures;
     if (failures.length) console.warn('Bảng Fanqie — chi tiết lỗi:', failures);
