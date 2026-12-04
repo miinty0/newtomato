@@ -225,7 +225,7 @@ async function fqConnectRankings() {
 
 async function fqLoadRankingFilters() {
   const [read, keywords, policy] = await Promise.all([
-    ghRaw('data/read.json'),
+    typeof loadSharedReadList === 'function' ? loadSharedReadList() : ghRaw('data/read.json'),
     ensureCleanupKeywords(true).then(() => cleanupAbstractKeywords),
     typeof ensureSharedCleanupPolicy === 'function' ? ensureSharedCleanupPolicy(true) : ghRaw('cleanup-policy.json')
   ]);
@@ -564,7 +564,7 @@ function fqRankPendingReadHidden(bookId) {
 }
 function fqRankingAlreadyRead(book) {
   const id = String(book.book_id ?? book.bookId ?? '');
-  return fqRankingReadSet.has(id) || automaticReadHidden.has(id);
+  return typeof isReadForList === 'function' ? isReadForList(book, fqRankingReadSet) : fqRankingReadSet.has(id) || automaticReadHidden.has(id);
 }
 function fqRankingBookAllowed(book) {
   const id = String(book.book_id);
