@@ -864,9 +864,17 @@
   </div>
   <button class="tab-btn" id="retry-scores-btn" onclick="retryLoadingScores()" title="Tải đồng thời toàn bộ score còn thiếu trên trang hiện tại và tự lặp lại đến khi hoàn tất; bấm lần nữa để dừng" style="font-size:12px;padding:10px 14px;color:var(--muted);">⭐ Retry score</button>
   <button class="tab-btn" id="cleanup-btn" onclick="runFullCleanup()" title="Dọn truyện đã đọc khỏi latest, history, cache, category, rank-cat và các file seen" style="font-size:12px;padding:10px 14px;color:var(--muted);">🧹 Dọn dẹp</button>
-  <button class="tab-btn" onclick="fqRetryAutomaticRead().catch(error => toast(error.message, 'err'))" title="Thử lưu lại các truyện đủ điều kiện nếu lần ghi read tự động bị lỗi">↻ Thử lại read tự động</button>
+  <button class="tab-btn" id="read-queue-button" onclick="document.getElementById('read-queue-dialog').showModal(); renderReadQueueStatus()" aria-haspopup="dialog" aria-live="polite">Queue Read: 0</button>
 </div>
 
+<dialog id="read-queue-dialog" style="width:min(480px,90vw);max-height:85vh;overflow:auto;background:var(--surface);color:var(--text);border:1px solid var(--border2);border-radius:12px;padding:20px">
+  <div style="display:flex;justify-content:space-between;align-items:center"><strong>Queue Read</strong><button class="btn btn-outline btn-sm" onclick="this.closest('dialog').close()">Đóng</button></div>
+  <p id="read-queue-detail" style="white-space:pre-line;line-height:1.7" role="status"></p>
+  <progress id="read-queue-progress" value="0" max="1" style="width:100%"></progress>
+  <textarea id="read-queue-ids" readonly rows="4" style="width:100%;margin:12px 0;box-sizing:border-box" aria-label="ID chưa lưu" placeholder="Không còn ID chưa lưu"></textarea>
+  <div class="action-row"><button class="btn btn-outline btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('read-queue-ids').value).then(()=>toast('Đã copy ID','ok')).catch(error=>toast(error.message,'err'))">Copy ID chưa lưu</button><button class="btn btn-success btn-sm" id="read-queue-retry" onclick="fqRetryAutomaticRead().catch(error=>toast(error.message,'err'))">Lưu ngay / Thử lại</button></div>
+  <p style="font-size:12px;color:var(--muted)">Queue của phiên trang này; dữ liệu chưa lưu được giữ trong profile trình duyệt. Cleanup chạy riêng.</p>
+</dialog>
 <!-- ── Toast ── -->
 <div id="toast"></div>
 
@@ -2006,6 +2014,7 @@ const READ_QUEUE_STORAGE_KEY = 'newtomato:read-queue:' + CFG.user + '/' + CFG.re
 function persistAutomaticReadQueue() {
   try { localStorage.setItem(READ_QUEUE_STORAGE_KEY, JSON.stringify([...new Set([...automaticReadQueue, ...automaticReadInFlight])])); }
   catch (error) { console.warn('Read queue persistence failed:', error); }
+  renderReadQueueStatus();
 }
 const automaticReadQueue = new Set();
 const automaticReadInFlight = new Set();
@@ -2023,6 +2032,54 @@ const automaticReadHidden = new Set(automaticReadQueue);
 let automaticReadTimer = null;
 let automaticReadActive = null;
 let automaticReadQueuedAt = 0;
+const readQueueStatusKey = READ_QUEUE_STORAGE_KEY + ':status';
+let readQueueLastSuccess = null, readQueueLastError = '', readQueueCleanupActive = 0, readQueueCleanupError = '';
+try {
+  const saved = JSON.parse(localStorage.getItem(readQueueStatusKey) || '{}');
+  readQueueLastSuccess = saved.lastSuccess || null;
+  readQueueLastError = saved.lastError || '';
+} catch (_) {}
+function persistReadQueueStatus() {
+  try { localStorage.setItem(readQueueStatusKey, JSON.stringify({lastSuccess:readQueueLastSuccess,lastError:readQueueLastError})); } catch (_) {}
+}
+function readQueueRemaining() {
+  return new Set([...automaticReadQueue, ...automaticReadInFlight]);
+}
+function readQueueBeforeUnload(event) {
+  if (!readQueueRemaining().size && !automaticReadActive) return;
+  event.preventDefault();
+  event.returnValue = '';
+}
+function renderReadQueueStatus() {
+  const remaining = readQueueRemaining();
+  const busy = !!automaticReadActive || automaticReadInFlight.size > 0;
+  const button = document.getElementById('read-queue-button');
+  if (!button) return;
+  const failed = !busy && remaining.size > 0 && !!readQueueLastError;
+  const status = busy ? 'Đang lưu' : failed ? 'Lưu thất bại' : remaining.size ? 'Đang chờ' : 'Đã lưu hết';
+  button.textContent = 'Queue Read: ' + remaining.size + ' · ' + status;
+  button.style.color = busy ? '#2563eb' : failed ? '#dc2626' : remaining.size ? '#b77908' : '#16a34a';
+  window.removeEventListener('beforeunload', readQueueBeforeUnload);
+  if (remaining.size || busy) window.addEventListener('beforeunload', readQueueBeforeUnload);
+  const detail = document.getElementById('read-queue-detail');
+  detail.textContent = [
+    status,
+    'Đang chờ: ' + automaticReadQueue.size,
+    'Đang ghi: ' + automaticReadInFlight.size,
+    'Đã lưu phiên này: ' + automaticReadSaved.size,
+    'Tổng chưa lưu xong: ' + remaining.size,
+    'Lần lưu thành công gần nhất: ' + (readQueueLastSuccess ? new Date(readQueueLastSuccess).toLocaleString('vi-VN') : 'Chưa có'),
+    'Lỗi lưu gần nhất: ' + (readQueueLastError || 'Không có'),
+    'Cleanup Queue Read: ' + (readQueueCleanupActive ? 'Đang chạy (' + readQueueCleanupActive + ' lượt)' : readQueueCleanupError ? 'Có lỗi' : 'Không chạy'),
+    ...(readQueueCleanupError ? ['Lỗi cleanup: ' + readQueueCleanupError] : [])
+  ].join('\n');
+  const progress = document.getElementById('read-queue-progress');
+  progress.max = Math.max(1, new Set([...automaticReadSaved, ...remaining]).size);
+  progress.value = [...automaticReadSaved].filter(id => !remaining.has(id)).length;
+  document.getElementById('read-queue-ids').value = [...remaining].join('\n');
+  document.getElementById('read-queue-retry').disabled = busy || !remaining.size;
+}
+
 
 // Match the manual abstract cleanup policy exactly, without depending on score.
 let cleanupAbstractKeywords = [];
@@ -2222,6 +2279,8 @@ async function flushAutomaticRead() {
   for (const id of batch) automaticReadInFlight.add(id);
   persistAutomaticReadQueue();
   automaticReadQueuedAt = 0;
+  readQueueLastError = '';
+  persistReadQueueStatus();
   automaticReadActive = (async () => {
     try {
       const result = await mergeReadIds(batch, copiedCount
@@ -2231,6 +2290,8 @@ async function flushAutomaticRead() {
         automaticReadSaved.add(id);
         automaticReadInFlight.delete(id);
       }
+      readQueueLastSuccess = Date.now();
+      persistReadQueueStatus();
       persistAutomaticReadQueue();
       applyReadIdsLocally(batch);
       const existing = batch.size - result.added;
@@ -2240,15 +2301,21 @@ async function flushAutomaticRead() {
       for (const id of batch) copiedReadQueued.delete(id);
       // Cleanup is independent: a slow multi-file cleanup must never block
       // subsequent read.json writes or cause a successful read to be retried.
+      readQueueCleanupActive++;
+      readQueueCleanupError = '';
+      renderReadQueueStatus();
       cleanupAfterRead(batch).catch(error => {
+        readQueueCleanupError = String(error?.message || error);
         console.warn('Read saved but cleanup failed:', error);
         toast('Read đã lưu; dọn dữ liệu lỗi: ' + error.message, 'err');
-      });
+      }).finally(() => { readQueueCleanupActive--; renderReadQueueStatus(); });
     } catch (error) {
       for (const id of batch) {
         automaticReadInFlight.delete(id);
         automaticReadQueue.add(id);
       }
+      readQueueLastError = String(error?.message || error);
+      persistReadQueueStatus();
       persistAutomaticReadQueue();
       throw error;
     }
@@ -2258,6 +2325,7 @@ async function flushAutomaticRead() {
     // A failed batch stays queued for an explicit retry rather than looping
     // GitHub writes indefinitely. New scores can also schedule a retry.
   });
+  renderReadQueueStatus();
   try {
     await automaticReadActive;
   } catch (error) {
@@ -2266,6 +2334,7 @@ async function flushAutomaticRead() {
   scheduleAutomaticRead();
 }
 
+renderReadQueueStatus();
 // Restored queue survives a reload; do not wait for another score event.
 if (automaticReadQueue.size) scheduleAutomaticRead();
 
