@@ -2238,6 +2238,27 @@ async function mergeReadIds(ids, message) {
   return write();
 }
 
+let lastSuccessfulReadList = null;
+async function loadSharedReadList() {
+  try {
+    const read = await ghRaw('data/read.json');
+    if (!Array.isArray(read) || read.some(id => !isReadBookId(String(id)))) throw new Error('read.json không hợp lệ');
+    lastSuccessfulReadList = new Set(read.map(String));
+    return [...lastSuccessfulReadList];
+  } catch (error) {
+    if (lastSuccessfulReadList === null) throw new Error('Không tải được read.json: ' + error.message);
+    toast('Không tải được read.json; dùng danh sách thành công gần nhất trong phiên.', 'err');
+    return [...lastSuccessfulReadList];
+  }
+}
+function isReadForList(book, readSet) {
+  const id = normalizedBookId(book);
+  return automaticReadHidden.has(id) || automaticReadQueue.has(id) || automaticReadInFlight.has(id) ||
+    !!readSet?.has(id) || !!lastSuccessfulReadList?.has(id);
+}
+function unreadListBooks(books, readSet) {
+  return (books || []).filter(book => !isReadForList(book, readSet));
+}
 let readRedrawScheduled = false;
 function applyReadIdsLocally(ids) {
   const categoryEntries = [...Object.values(catData), ...Object.values(rcData)];
@@ -2256,6 +2277,7 @@ function applyReadIdsLocally(ids) {
   }
   for (const tab of changedTabs) updateReadBar(tab);
   dailyRawBooks = dailyRawBooks.filter(book => !ids.has(normalizedBookId(book)));
+  for (const entry of categoryEntries) entry.data.books = unreadListBooks(entry.data.books, entry.readSet);
   specialBooks = specialBooks.filter(book => !ids.has(normalizedBookId(book)));
   if (readRedrawScheduled) return;
   readRedrawScheduled = true;
@@ -2643,8 +2665,7 @@ async function showAllSavedCategories(tab) {
   try {
     await synchronizeCategoryFileLists();
     await ensureStatusOverrides();
-    const read = await ghRaw('data/read.json');
-    if (!Array.isArray(read)) throw new Error('read.json không hợp lệ');
+    const read = await loadSharedReadList();
     const history = tab === 'category' ? loadFetchHistory() : loadRcHistory();
     const ids = Object.keys(history).sort((a, b) => Number(a) - Number(b));
     const readSet = new Set([...read.map(String), ...dailyReadSet, ...rcReadSet]);
@@ -2656,8 +2677,11 @@ async function showAllSavedCategories(tab) {
         try {
           const data = cache[id]?.data || await ghRawLarge('data/' + (tab === 'category' ? 'category_' : 'rank_cat_') + id + '.json');
           if (!Array.isArray(data?.books)) throw new Error('File thiếu danh sách books');
-          cache[id] = { data, readSet: new Set([...readSet, ...(cache[id]?.readSet || [])]) };
-          registerBooks(data.books);
+          const localReadSet = new Set([...readSet, ...(cache[id]?.readSet || [])]);
+          const filtered = {...data, books: unreadListBooks(data.books, localReadSet)};
+          cache[id] = { data: filtered, readSet: localReadSet };
+          registerBooks(filtered.books);
+          filtered.books = unreadListBooks(filtered.books, localReadSet);
         } catch (error) {
           failures.push(id);
           console.warn('Không tải được danh mục ' + id + ':', error);
@@ -2832,12 +2856,11 @@ function scoreCandidatesForTab(tab) {
   const candidates = [];
   for (const [catId, { data, readSet }] of groups) {
     const minimum = sharedScoreMinimum();
-    let books = filterByStatus(data.books || []);
+    let books = filterByStatus(unreadListBooks(data.books, readSet));
     if (rankMax !== null) books = books.filter(book => {
       const rank = Number(book[rankField]);
       return Number.isFinite(rank) && rank >= 1 && rank <= rankMax;
     });
-    if (tab === 'rankcat') books = books.filter(book => !readSet.has(book.book_id));
     if (query) books = books.filter(book => bookMatchesQuery(book, query));
     books = [...books].sort((a, b) => tab === 'daily' ? 0 :
       compareBooksByRank(a, b, tab === 'category' ? 'hot_rank' : 'currentPos'));
@@ -2855,7 +2878,7 @@ function qualifiedBookIdsForTab(tab) {
   const ids = [];
   let waiting = 0;
   for (const row of scoreCandidatesForTab(tab)) {
-    if (automaticReadHidden.has(row.id)) continue;
+    if (isReadForList(row.book, row.readSet)) continue;
     if (row.minimum !== null && !scoreCache.has(row.id)) { waiting++; continue; }
     if (scorePassesMinimum(scoreCache.get(row.id), row.minimum)) ids.push(row.id);
   }
@@ -2877,7 +2900,7 @@ function qualifiedScanIsCurrent(state) {
 
 function refreshQualifiedMatches(state) {
   state.matches = state.candidates.slice(0, state.cursor).filter(row =>
-    !automaticReadHidden.has(row.id) &&
+    !isReadForList(row.book, row.readSet) &&
     (row.minimum === null || (scoreCache.has(row.id) && scorePassesMinimum(scoreCache.get(row.id), row.minimum))));
 }
 
@@ -2966,12 +2989,12 @@ async function scanQualifiedScorePage(state) {
   console.info(`[Score scan:${state.tab}] Share API: đã xét ${state.cursor}/${state.candidates.length}; tiếp tục ID chưa xét hoặc retry ID thiếu.`);
   const fetchRow = async row => {
     try {
-      if (!automaticReadHidden.has(row.id) && (row.minimum !== null || state.tab === 'rankings') && !scoreCache.has(row.id)) await requestScoreDirect(row.id);
+      if (!isReadForList(row.book, row.readSet) && (row.minimum !== null || state.tab === 'rankings') && !scoreCache.has(row.id)) await requestScoreDirect(row.id);
     } catch (_) {
       // Retain the ID for explicit retry without rewinding the source cursor.
     } finally {
       state.examinedIds.add(row.id);
-      if (!automaticReadHidden.has(row.id) && (row.minimum !== null || state.tab === 'rankings') && !scoreCache.has(row.id)) state.pendingScoreIds.add(row.id);
+      if (!isReadForList(row.book, row.readSet) && (row.minimum !== null || state.tab === 'rankings') && !scoreCache.has(row.id)) state.pendingScoreIds.add(row.id);
       else state.pendingScoreIds.delete(row.id);
       scheduleQualifiedDraw(state);
     }
@@ -3642,14 +3665,14 @@ async function loadDaily() {
     // Load latest + read list + every history filename in parallel
     const [latestData, readArr, historyEntries] = await Promise.all([
       ghRaw('data/latest.json'),
-      ghRaw('data/read.json').catch(() => []),
+      loadSharedReadList(),
       ghListDirectory('data/history'),
     ]);
     dailyReadSet = new Set(readArr.map(String));
 
     // Collect all books: start with latest
     const bookMap = {};
-    for (const b of (latestData.books || [])) bookMap[b.book_id] = b;
+    for (const b of unreadListBooks(latestData.books, dailyReadSet)) { const id = normalizedBookId(b); if (id) bookMap[id] = b; }
 
     // Load history files (skip today's date since latest.json already has it)
     const todayStr = latestData.update_date || '';
@@ -3670,18 +3693,19 @@ async function loadDaily() {
         for (const r of histResults) {
           if (r.status !== 'fulfilled') continue;
           for (const b of (r.value.books || [])) {
-            if (!bookMap[b.book_id]) bookMap[b.book_id] = b;
+            const id = normalizedBookId(b);
+            if (id && !isReadForList(b, dailyReadSet) && !bookMap[id]) bookMap[id] = b;
           }
         }
       }
     }
 
     // Filter out already-read books
-    const allBooks = Object.values(bookMap).filter(b => !dailyReadSet.has(b.book_id));
+    const allBooks = unreadListBooks(Object.values(bookMap), dailyReadSet);
     allBooks.sort((a, b) => compareBooksByRank(a, b, 'hot_rank'));
 
     registerBooks(allBooks);
-    dailyRawBooks   = allBooks;
+    dailyRawBooks   = unreadListBooks(allBooks, dailyReadSet);
     dailyDaysLoaded = histDates.length + 1;
     dailyUpdateTime = latestData.update_time || '—';
     renderDaily();
@@ -3699,7 +3723,7 @@ function renderDaily() {
   const container = document.getElementById('daily-books');
   const infoEl = document.getElementById('daily-update-info');
   const query = document.getElementById('daily-search').value.toLowerCase().trim();
-  const statusBooks = filterByStatus(dailyRawBooks);
+  const statusBooks = filterByStatus(unreadListBooks(dailyRawBooks, dailyReadSet));
   const books = query ? statusBooks.filter(b => bookMatchesQuery(b, query)) : statusBooks;
   unobserveScoresIn(container);
   const filterSuffix = statusFilter !== 'all' ? ` · lọc: ${statusFilterLabel()}` : '';
@@ -3836,10 +3860,13 @@ async function loadCategory(catId) {
       await ensureStatusOverrides();
       const [data, readArr] = await Promise.all([
         ghRaw(`data/category_${catId}.json`),
-        ghRaw('data/read.json').catch(() => []),
+        loadSharedReadList(),
       ]);
-      catData[catId] = { data, readSet: new Set(readArr.map(String)) };
-      registerBooks(data.books || []);
+      const readSet = new Set(readArr.map(String));
+      const filtered = {...data, books: unreadListBooks(data.books, readSet)};
+      catData[catId] = { data: filtered, readSet };
+      registerBooks(filtered.books);
+      filtered.books = unreadListBooks(filtered.books, readSet);
       recordFetch(catId, data.update_time);
     } catch(e) {
       clearPagination('category');
@@ -3878,7 +3905,7 @@ function renderCatPanels() {
   let totalMatches = 0;
   for (const [catId, { data, readSet }] of entriesToShow) {
     const catName = (CATEGORIES.find(c => c.id == catId) || {}).name || `Danh mục ${catId}`;
-    let books = filterByStatus(data.books || []);
+    let books = filterByStatus(unreadListBooks(data.books, readSet));
     if (query) books = books.filter(b => bookMatchesQuery(b, query));
     books.sort((a, b) => compareBooksByRank(a, b, 'hot_rank'));
     const count = books.length;
@@ -4480,11 +4507,13 @@ async function loadRankCat() {
     await ensureStatusOverrides();
     const [data, readArr] = await Promise.all([
       ghRawLarge(`data/rank_cat_${catId}.json`),
-      ghRaw('data/read.json').catch(() => []),
+      loadSharedReadList(),
     ]);
     rcReadSet = new Set(readArr.map(String));
-    rcData[catId] = { data, readSet: rcReadSet };
-    registerBooks(data.books || []);
+    const filtered = {...data, books: unreadListBooks(data.books, rcReadSet)};
+    rcData[catId] = { data: filtered, readSet: rcReadSet };
+    registerBooks(filtered.books);
+    filtered.books = unreadListBooks(filtered.books, rcReadSet);
     recordRcFetch(catId, data.update_time);
     recordCategoryVisit('rankcat', catId);
     renderRcHistory();
@@ -4536,7 +4565,7 @@ function renderRcPanels() {
     }
     const { data, readSet } = rcData[selectedId];
     const catName  = (CATEGORIES.find(c => c.id == selectedId) || {}).name || `Danh mục ${selectedId}`;
-    const allBooks = filterByStatus((data.books || []).filter(b => !readSet.has(b.book_id)))
+    const allBooks = filterByStatus(unreadListBooks(data.books, readSet))
       .sort((a, b) => compareBooksByRank(a, b, 'currentPos'));
 
     const filterSuffix = statusFilter !== 'all' ? ` · lọc: ${statusFilterLabel()}` : '';
@@ -4560,8 +4589,7 @@ function renderRcPanels() {
   let totalMatches = 0;
   for (const [catId, { data, readSet }] of Object.entries(rcData).filter(([id]) => id == selectedId)) {
     const catName = (CATEGORIES.find(c => c.id == catId) || {}).name || `Danh mục ${catId}`;
-    const books = filterByStatus((data.books || [])
-      .filter(b => !readSet.has(b.book_id))
+    const books = filterByStatus(unreadListBooks(data.books, readSet)
       .filter(b => bookMatchesQuery(b, query)))
       .sort((a, b) => compareBooksByRank(a, b, 'currentPos'));
     const count = books.length;
@@ -4900,7 +4928,7 @@ setInterval(refreshScoreTabIndicator, 400);
 loadConfig();
 </script>
 <script src="ranking-utils.js?v=20261023-bulk"></script>
-<script src="ranking-tab.js?v=20261128-cleanup-policy"></script>
+<script src="ranking-tab.js?v=20261204-shared-read"></script>
 <script src="id-score-tab.js?v=17"></script>
 <script src="read-removal.js"></script>
 </body>
