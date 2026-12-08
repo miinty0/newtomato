@@ -1,9 +1,9 @@
 {
-  "update_time": "2026-12-07 09:58:52",
-  "update_date": "2026-12-07",
+  "update_time": "2026-12-08 15:37:30",
+  "update_date": "2026-12-08",
   "category_id": 747,
   "total_count": 556,
-  "new_count": 2,
+  "new_count": 0,
   "books": [
     {
       "book_id": "7613404165309484057",
@@ -760,7 +760,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/36d29cc32852084c934ef94989f659f1",
       "last_chapter_time": 1772670198,
       "first_chapter_time": 1764586783,
-      "currentPos": 178,
+      "currentPos": 177,
       "rankPosDiff": 0,
       "read_count": "4261",
       "rankMold": 2
@@ -782,7 +782,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o8e243064a77c9c92e03a37b4ac6aaf4e",
       "last_chapter_time": 1768753657,
       "first_chapter_time": 1756043126,
-      "currentPos": 212,
+      "currentPos": 206,
       "rankPosDiff": 0,
       "read_count": "4181",
       "rankMold": 2
@@ -8443,7 +8443,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2oe39ca48cc8b3e5b4199b5e24a130e34f",
       "last_chapter_time": 1789898014,
       "first_chapter_time": 1787738701,
-      "currentPos": 90,
+      "currentPos": 89,
       "rankPosDiff": 0,
       "read_count": "1862",
       "rankMold": 1
@@ -11561,7 +11561,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o87881762ec6bd941e41a75bf7b7784e1",
       "last_chapter_time": 1795934012,
       "first_chapter_time": 1795000139,
-      "currentPos": 24,
+      "currentPos": 17,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -11639,7 +11639,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o90b50a939d643f304ce2775bf5e40013",
       "last_chapter_time": 1796054147,
       "first_chapter_time": 1718174805,
-      "currentPos": 203,
+      "currentPos": 200,
       "rankPosDiff": 0,
       "rankMold": 2
     },
@@ -11660,7 +11660,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2ofb3be850b4472c8ee22d00cbfe48cb14",
       "last_chapter_time": 1796023946,
       "first_chapter_time": 1793544444,
-      "currentPos": 55,
+      "currentPos": 45,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -11679,7 +11679,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o2787bf7851d9168170acc560a327a396",
       "last_chapter_time": 1796038650,
       "first_chapter_time": 1795181535,
-      "currentPos": 44,
+      "currentPos": 39,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -11818,7 +11818,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o52a0977f0e39057cd51b78f9d7c67419",
       "last_chapter_time": 1796303773,
       "first_chapter_time": 1794159846,
-      "currentPos": 87,
+      "currentPos": 86,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -11858,7 +11858,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o0a7c9f4bf9f6527d939a8bc969f63fb8",
       "last_chapter_time": 1796391500,
       "first_chapter_time": 1794577969,
-      "currentPos": 34,
+      "currentPos": 16,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -11897,7 +11897,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2od4308a498b534bbf7d01762f821be56d",
       "last_chapter_time": 1796560369,
       "first_chapter_time": 1740327276,
-      "currentPos": 92,
+      "currentPos": 70,
       "rankPosDiff": 0,
       "rankMold": 1
     }
