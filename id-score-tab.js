@@ -75,6 +75,151 @@ function fqIdScoreMetadataMissing(row) {
   return row.status === 'done' && !Object.keys(row.book || {}).length;
 }
 
+function fqIdScoreMissingFields(row) {
+  const b = row.book || {};
+  const present = v => v != null && String(v).trim() !== '';
+  return [
+    ![0, 1, 2].includes(row.categoryGender) && 'gender',
+    !(Array.isArray(row.fullTags) && row.fullTags.length) && 'full tag',
+    (!fqIdScoreCoverUrl(b.thumb_url) || row.coverFailed) && 'ảnh bìa',
+    fqIdScoreChapterYears(row).some(y => !y) && 'Y-Y',
+    !present(b.abstract || row.shareInfo?.sub_text) && 'abstract',
+    !present(b.book_name || b.book_short_name || row.shareInfo?.text) && 'tên truyện',
+    !present(b.author) && 'tác giả',
+    !present(b.serial_count) && 'số chương',
+    !present(b.creation_status) && 'trạng thái'
+  ].filter(Boolean);
+}
+
+function fqIdScoreNeedsRetry(row) {
+  if (row.status === 'done' && row.score === null && row.scoreUnavailableBoth) return false;
+  return row.status !== 'done' || row.score == null || fqIdScoreMissingFields(row).length > 0;
+}
+
+function fqIdScoreCoverFailed(img) {
+  const row = fqIdScoreState.rows.find(r => r.id === img.dataset.id);
+  if (row) row.coverFailed = true;
+  img.style.display = 'none';
+  img.nextElementSibling.hidden = false;
+  if (!fqIdScoreState.running && row && fqIdScoreNeedsRetry(row)) fqIdScoreEl('retry').disabled = false;
+}
+
+function fqIdScoreCoverLoaded(img) {
+  const row = fqIdScoreState.rows.find(r => r.id === img.dataset.id);
+  if (row && row.coverFailed) {
+    row.coverFailed = false;
+    fqIdScoreEl('retry').disabled = fqIdScoreState.running || !fqIdScoreSorted().some(fqIdScoreNeedsRetry);
+  }
+}
+
+function fqIdScoreMergeMeta(row, response) {
+  const book = response?.book_info || response?.data?.book_info;
+  if (book && typeof book === 'object' && !Array.isArray(book)) {
+    row.book = { ...row.book, ...Object.fromEntries(Object.entries(book).filter(([k, v]) =>
+      v != null && String(v).trim() !== '' && (k !== 'thumb_url' || fqIdScoreCoverUrl(v)))) };
+    if (fqIdScoreCoverUrl(book.thumb_url)) row.coverFailed = false;
+  }
+  const share = response?.share_info || response?.data;
+  if (share && typeof share === 'object') row.shareInfo = { ...row.shareInfo, ...Object.fromEntries(Object.entries(share).filter(([, v]) => v != null && String(v).trim() !== '')) };
+  const first = Number(book?.first_chapter_time || response?.first_chapter_time);
+  if (!row.fanqieFirstYear && Number.isFinite(first) && first > 0) row.firstChapterTime = first >= 1e12 ? Math.floor(first / 1000) : first;
+  row.firstChapterYear = row.fanqieFirstYear || fqIdScoreYear(book?.first_chapter_time) || fqIdScoreYear(response?.first_chapter_time) || row.firstChapterYear;
+  row.lastChapterYear = row.fanqieLastYear || fqIdScoreYear(book?.last_chapter_time) || fqIdScoreYear(response?.last_chapter_time) ||
+    fqIdScoreYear(book?.last_chapter_first_pass_time) || fqIdScoreYear(book?.last_chapter_update_time) || fqIdScoreYear(book?.last_publish_time) || row.lastChapterYear;
+}
+
+async function fqIdScoreRetryMissing() {
+  const state = fqIdScoreState;
+  const rows = fqIdScoreSorted().filter(fqIdScoreNeedsRetry);
+  if (!rows.length) return fqIdScoreRender();
+  state.running = true;
+  state.stopped = false;
+  state.phase = 'initial';
+  fqIdScoreRender();
+  const direct = window.fqShareApiFetchShareInfo;
+  const bridge = window.fqShareApiFetchBookMeta;
+  const page = window.fqShareApiFetchBookPage || window.fqShareApiFetchChapterTimes;
+  const fallback = [];
+  const hasScore = row => row.score != null && Number.isFinite(row.score);
+  const eligible = row => !row.manuallyHidden && !fqIdScoreCleanupHidden(row);
+  const update = async (row, fetcher, options) => {
+    if (typeof fetcher !== 'function') return { attempted: false, na: false };
+    try {
+      const response = await fetcher(row.id, options);
+      fqIdScoreMergeMeta(row, response);
+      const raw = response && typeof response === 'object' ? response.score : response;
+      const value = String(raw ?? '').trim();
+      if (!hasScore(row) && /^(?:\d+(?:\.\d+)?|\.\d+)$/.test(value) && Number(value) <= 10) {
+        row.score = Number(value);
+        row.display = value;
+        row.status = 'done';
+        row.error = '';
+        row.scoreUnavailableBoth = false;
+      }
+      return { attempted: true, na: /^N\/?A$/i.test(value) };
+    } catch (error) {
+      console.warn('[Score theo ID] Retry', row.id, error);
+      return { attempted: true, na: false };
+    }
+  };
+  try {
+    for (const row of rows) {
+      if (state.stopped) break;
+      if (!eligible(row)) continue;
+      const needsMeta = fqIdScoreMissingFields(row).some(f => !['gender', 'full tag'].includes(f));
+      const result = (!hasScore(row) || needsMeta) ? await update(row, direct) : { attempted: false, na: false };
+      if (!hasScore(row) || fqIdScoreMissingFields(row).some(f => !['gender', 'full tag', 'Y-Y'].includes(f))) fallback.push({ row, result });
+      fqIdScoreScheduleRender();
+    }
+    state.phase = 'bridge';
+    for (const { row, result } of fallback) {
+      if (state.stopped) break;
+      if (!eligible(row)) continue;
+      const second = await update(row, bridge, { deferBridge: false });
+      if (!hasScore(row)) {
+        row.scoreUnavailableBoth = result.attempted && second.attempted && second.na;
+        row.status = row.scoreUnavailableBoth ? 'done' : 'error';
+        row.display = row.scoreUnavailableBoth ? 'N/A' : row.display;
+        row.error = row.scoreUnavailableBoth ? '' : 'Chưa lấy được score; có thể thử lại.';
+      }
+      fqIdScoreScheduleRender();
+    }
+    state.phase = '';
+    state.yearsRunning = true;
+    for (const row of rows) {
+      if (state.stopped) break;
+      if (!eligible(row) || !hasScore(row) || typeof page !== 'function') continue;
+      if (!fqIdScoreMissingFields(row).some(f => ['gender', 'full tag', 'Y-Y'].includes(f))) continue;
+      row.chapterYearsLoading = true;
+      try {
+        const d = await page(row.id);
+        if (Array.isArray(d?.tags) && d.tags.length) row.fullTags = d.tags;
+        if ([0, 1, 2].includes(d?.gender)) row.categoryGender = d.gender;
+        row.fanqieFirstYear = fqIdScoreYear(d?.first_chapter_time) || row.fanqieFirstYear;
+        row.fanqieLastYear = fqIdScoreYear(d?.last_chapter_time) || row.fanqieLastYear;
+        const first = Number(d?.first_chapter_time);
+        if (row.fanqieFirstYear && first > 0) row.firstChapterTime = first >= 1e12 ? Math.floor(first / 1000) : first;
+        row.firstChapterYear = row.fanqieFirstYear || row.firstChapterYear;
+        row.lastChapterYear = row.fanqieLastYear || row.lastChapterYear;
+      } catch (error) {
+        console.warn('[Score theo ID] Retry trang truyện', row.id, error);
+      } finally {
+        row.chapterYearsChecked = true;
+        row.chapterYearsLoading = false;
+      }
+      fqIdScoreCleanupHidden(row);
+      fqIdScoreScheduleRender();
+    }
+  } finally {
+    state.running = false;
+    state.yearsRunning = false;
+    state.phase = '';
+    clearTimeout(state.timer);
+    state.timer = null;
+    fqIdScoreRender();
+  }
+}
+
 function fqIdScoreNeedsYears(row) {
   return !fqIdScoreMetadataMissing(row) && (row.status === 'done' || row.status === 'error') && fqIdScoreChapterYears(row).some(year => !year);
 }
@@ -149,7 +294,7 @@ function fqIdScoreBookHTML(row) {
   const rawTags = Array.isArray(bookTags) ? bookTags : fieldText(bookTags).split(',').filter(Boolean);
   const tags = rawTags.map(tag => typeof cleanupTagLabel === 'function' ? cleanupTagLabel(tag) : String(tag)).join(',');
   return `<div style="display:flex;gap:14px;align-items:flex-start">
-    <div style="width:76px;flex-shrink:0">${cover ? `<img src="${escapeHTML(cover)}" alt="Bìa ${escapeHTML(title)}" loading="lazy" referrerpolicy="no-referrer" style="display:block;width:76px;height:108px;object-fit:cover;border-radius:6px;background:var(--tag-bg)" onerror="this.style.display='none';this.nextElementSibling.hidden=false"><span hidden>Không tải được bìa</span>` : '<span style="font-size:12px;color:var(--muted)">Chưa có bìa</span>'}</div>
+    <div style="width:76px;flex-shrink:0">${cover ? `<img src="${escapeHTML(cover)}" alt="Bìa ${escapeHTML(title)}" loading="lazy" referrerpolicy="no-referrer" style="display:block;width:76px;height:108px;object-fit:cover;border-radius:6px;background:var(--tag-bg)" data-id="${escapeHTML(row.id)}" onload="fqIdScoreCoverLoaded(this)" onerror="fqIdScoreCoverFailed(this)"><span hidden>Không tải được bìa</span>` : '<span style="font-size:12px;color:var(--muted)">Chưa có bìa</span>'}</div>
     <div style="flex:1;min-width:0">
       <a href="https://fanqienovel.com/page/${row.id}" target="_blank" rel="noopener noreferrer" style="font-weight:600;font-size:16px">${escapeHTML(title)}</a>
       <div style="font:11px monospace;color:var(--muted);margin:3px 0 8px">${row.id}</div>
@@ -168,6 +313,7 @@ function fqIdScoreRender() {
   const errors = sorted.filter(row => row.status === 'error').length;
   const numeric = sorted.filter(row => row.status === 'done' && row.score !== null).length;
   const missingYears = sorted.filter(fqIdScoreNeedsYears).length;
+  const retryCount = sorted.filter(fqIdScoreNeedsRetry).length;
   const yearNote = missingYears && !state.running
     ? !window.fqShareApiFetchBookPage && !window.fqShareApiFetchChapterTimes
       ? 'Cập nhật Fanqie Share API Score Bridge lên 1.6.3 rồi tải lại trang để lấy năm, tag và gender.'
@@ -184,12 +330,12 @@ function fqIdScoreRender() {
   const statusText = state.running
     ? state.stopped ? 'Đang dừng, chờ yêu cầu đang gửi…' : progress || 'Đang xử lý…'
     : state.stopped ? 'Đã dừng.' : 'Sẵn sàng.';
-  fqIdScoreEl('info').textContent = `${statusText} ${done}/${sorted.length} ID xong · ${numeric} có điểm · ${done - numeric} N/A · ${errors} lỗi. ${state.note} ${yearNote} ${tagNote} ${policyNote}`.trim();
+  fqIdScoreEl('info').textContent = `${statusText} ${done}/${sorted.length} ID xong · ${numeric} có điểm · ${done - numeric} N/A · ${errors} lỗi. ${retryCount ? `${retryCount} ID cần thử lại.` : ''} ${state.note} ${yearNote} ${tagNote} ${policyNote}`.trim();
   fqIdScoreEl('start').disabled = state.running;
   fqIdScoreEl('input').disabled = state.running;
   fqIdScoreEl('clear').disabled = state.running;
   fqIdScoreEl('stop').disabled = !state.running || state.stopped;
-  fqIdScoreEl('retry').disabled = state.running || !(missingYears || sorted.some(row => row.status !== 'done'));
+  fqIdScoreEl('retry').disabled = state.running || !retryCount;
   const copyable = sorted.some(row => row.status === 'done' || row.status === 'error');
   fqIdScoreEl('copy').disabled = !copyable;
   fqIdScoreEl('copy-table').disabled = !copyable;
@@ -198,7 +344,7 @@ function fqIdScoreRender() {
   const start = (state.page - 1) * 200;
   fqIdScoreEl('pages').innerHTML = sorted.length ? `<button class="pagination-btn" onclick="fqIdScorePage(-1)" ${state.page === 1 ? 'disabled' : ''}>←</button><span class="pagination-info">Trang ${state.page}/${pages} · ${sorted.length} ID</span><button class="pagination-btn" onclick="fqIdScorePage(1)" ${state.page === pages ? 'disabled' : ''}>→</button>` : '';
   fqIdScoreEl('results').innerHTML = sorted.slice(start, start + 200).map((row, index) => {
-    const status = row.status === 'done' ? (row.score === null ? 'Chưa có điểm' : 'Xong') : row.status === 'error' ? row.error : row.status === 'loading' ? 'Đang lấy…' : row.status === 'deferred' ? 'Chờ Fanqie Bridge ở pha cuối' : 'Chờ';
+    const status = row.status === 'done' ? (row.score === null ? 'Chưa có điểm' : fqIdScoreMissingFields(row).length ? 'Thiếu: ' + fqIdScoreMissingFields(row).join(', ') : 'Xong') : row.status === 'error' ? row.error : row.status === 'loading' ? 'Đang lấy…' : row.status === 'deferred' ? 'Chờ Fanqie Bridge ở pha cuối' : 'Chờ';
     return `<tr style="vertical-align:top;border-bottom:1px solid var(--border)"><td style="padding:12px 8px">${start + index + 1}<button type="button" class="btn btn-outline btn-sm" style="display:block;margin-top:8px" onclick="fqIdScoreHide(${htmlJSString(row.id)})" title="Ẩn truyện và bỏ qua khi copy ID">Ẩn</button><button type="button" class="btn-read${pendingRead.idscore.has(row.id) ? ' marked' : ''}" style="display:block;margin-top:8px" onclick="fqIdScoreToggleRead(${htmlJSString(row.id)})" title="Đánh dấu đã đọc">${pendingRead.idscore.has(row.id) ? '✓' : '+'}</button></td><td style="padding:12px 8px;min-width:300px;max-width:750px">${fqIdScoreBookHTML(row)}</td><td style="padding:12px 8px;font-weight:700;white-space:nowrap">${row.status === 'done' ? (row.score === null ? 'N/A' : escapeHTML(row.display)) : '—'}</td><td style="padding:12px 8px;font-size:12px">${escapeHTML(status)}</td></tr>`;
   }).join('');
 }
@@ -274,6 +420,7 @@ async function fqIdScoreStart(retry = false) {
     state.page = 1;
   }
   state.cleanupPolicy = policy;
+  if (retry) return fqIdScoreRetryMissing();
   const queue = fqIdScoreSorted().filter(row => row.status !== 'done');
   if (!queue.length && !fqIdScoreSorted().some(fqIdScoreNeedsYears)) {
     fqIdScoreRender();
@@ -306,7 +453,7 @@ async function fqIdScoreStart(retry = false) {
         const response = bridgePhase ? await fetchMeta(row.id, {deferBridge: false}) : await fetchScore(row.id);
         const book = response?.book_info || response?.data?.book_info;
         if (book && typeof book === 'object' && !Array.isArray(book) && Object.keys(book).length) {
-          row.book = book;
+          fqIdScoreMergeMeta(row, response);
           scoreReady.get(row.id)?.resolve();
         }
         const firstTime = Number(book?.first_chapter_time || response?.first_chapter_time);
@@ -329,6 +476,7 @@ async function fqIdScoreStart(retry = false) {
         }
         const score = Number(value);
         if (!na && (!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(value) || !Number.isFinite(score) || score < 0 || score > 10)) throw new Error('Score trả về không hợp lệ.');
+        row.scoreUnavailableBoth = na && bridgePhase;
         row.score = na ? null : score;
         row.display = na ? 'N/A' : value;
         row.status = 'done';
