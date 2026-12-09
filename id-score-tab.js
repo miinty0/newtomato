@@ -101,7 +101,10 @@ function fqIdScoreCoverFailed(img) {
   if (row) row.coverFailed = true;
   img.style.display = 'none';
   img.nextElementSibling.hidden = false;
-  if (!fqIdScoreState.running && row && fqIdScoreNeedsRetry(row)) fqIdScoreEl('retry').disabled = false;
+  if (!fqIdScoreState.running && row && fqIdScoreNeedsRetry(row)) {
+    fqIdScoreEl('retry').disabled = false;
+    if (fqIdScoreEl('bridge')) fqIdScoreEl('bridge').disabled = false;
+  }
 }
 
 function fqIdScoreCoverLoaded(img) {
@@ -109,6 +112,7 @@ function fqIdScoreCoverLoaded(img) {
   if (row && row.coverFailed) {
     row.coverFailed = false;
     fqIdScoreEl('retry').disabled = fqIdScoreState.running || !fqIdScoreSorted().some(fqIdScoreNeedsRetry);
+    if (fqIdScoreEl('bridge')) fqIdScoreEl('bridge').disabled = fqIdScoreEl('retry').disabled;
   }
 }
 
@@ -140,19 +144,19 @@ function fqIdScoreMergeMeta(row, response) {
     fqIdScoreYear(book?.last_chapter_first_pass_time) || fqIdScoreYear(book?.last_chapter_update_time) || fqIdScoreYear(book?.last_publish_time) || row.lastChapterYear;
 }
 
-async function fqIdScoreRetryMissing() {
+async function fqIdScoreRetryMissing(useBridge = false) {
   const state = fqIdScoreState;
   const rows = fqIdScoreSorted().filter(fqIdScoreNeedsRetry);
   if (!rows.length) return fqIdScoreRender();
   state.running = true;
   state.stopped = false;
-  state.phase = 'initial';
+  state.phase = useBridge ? 'bridge' : 'initial';
   fqIdScoreRender();
   const direct = window.fqShareApiFetchShareInfo;
   const bridge = window.fqShareApiFetchBridgeMeta;
   const page = window.fqShareApiFetchBookPage || window.fqShareApiFetchChapterTimes;
   const fallback = [];
-  if (typeof bridge !== 'function') {
+  if (useBridge && typeof bridge !== 'function') {
     state.running = false;
     state.phase = '';
     fqIdScoreRender();
@@ -188,11 +192,20 @@ async function fqIdScoreRetryMissing() {
       if (state.stopped) break;
       if (!eligible(row)) continue;
       const needsMeta = fqIdScoreMissingFields(row).some(f => !['gender', 'full tag'].includes(f));
-      const result = (!hasScore(row) || needsMeta) ? await update(row, direct) : { attempted: false, na: false };
-      if (!hasScore(row) || fqIdScoreMissingFields(row).length) fallback.push({ row, result });
+      if (useBridge) {
+        fallback.push({ row, result: { na: row.shareScoreNA === true } });
+      } else {
+        const result = (!hasScore(row) || needsMeta) ? await update(row, direct) : { attempted: false, na: false };
+        if (result.attempted) row.shareScoreNA = result.na;
+        if (!hasScore(row) && result.na) {
+          row.status = 'done';
+          row.display = 'N/A';
+          row.error = '';
+        }
+      }
       fqIdScoreScheduleRender();
     }
-    state.phase = 'bridge';
+    state.phase = useBridge ? 'bridge' : '';
     for (const { row, result } of fallback) {
       if (state.stopped) break;
       if (!eligible(row)) continue;
@@ -206,11 +219,11 @@ async function fqIdScoreRetryMissing() {
       fqIdScoreScheduleRender();
     }
     state.phase = '';
-    state.yearsRunning = true;
-    for (const row of rows) {
+    state.yearsRunning = !useBridge;
+    for (const row of useBridge ? [] : rows) {
       if (state.stopped) break;
-      if (!eligible(row) || !hasScore(row) || typeof page !== 'function') continue;
-      if (!fqIdScoreMissingFields(row).some(f => ['gender', 'full tag', 'Y-Y'].includes(f))) continue;
+      if (!eligible(row) || typeof page !== 'function') continue;
+      if (row.chapterYearsChecked && !fqIdScoreMissingFields(row).some(f => ['gender', 'full tag', 'Y-Y'].includes(f))) continue;
       row.chapterYearsLoading = true;
       try {
         const d = await page(row.id);
@@ -250,7 +263,7 @@ async function fqIdScoreLoadYears(scoreReady = new Map()) {
   const fetchPage = window.fqShareApiFetchBookPage;
   const fetchDetails = fetchPage || window.fqShareApiFetchChapterTimes;
   if (typeof fetchDetails !== 'function') return;
-  const needsPage = row => !fqIdScoreMetadataMissing(row) && (!row.firstChapterYear || !row.lastChapterYear || (fetchPage && !row.chapterYearsChecked));
+  const needsPage = row => !row.chapterYearsChecked || fqIdScoreMissingFields(row).some(f => ['gender', 'full tag', 'Y-Y'].includes(f));
   const rows = fqIdScoreSorted().filter(needsPage);
   if (!rows.length) return;
 
@@ -265,7 +278,7 @@ async function fqIdScoreLoadYears(scoreReady = new Map()) {
       row.chapterYearsLoading = true;
       try {
         const details = await fetchDetails(row.id);
-        if (Array.isArray(details?.tags) && details.tags.length) row.fullTags = details.tags;
+        if (Array.isArray(details?.tags) && details.tags.length) row.fullTags = [...new Set([...(row.fullTags || []), ...details.tags])];
         if ([0, 1, 2].includes(details?.gender)) row.categoryGender = details.gender;
         row.fanqieLastYear = fqIdScoreYear(details?.last_chapter_time) || row.fanqieLastYear;
         row.fanqieFirstYear = fqIdScoreYear(details?.first_chapter_time) || row.fanqieFirstYear;
@@ -344,8 +357,8 @@ function fqIdScoreRender() {
     ? 'Cập nhật Fanqie Share API Score Bridge lên 1.6.3 để lấy đủ tag và gender.'
     : '';
   const progress = [
-    state.phase === 'bridge' ? 'Đang lấy score qua Fanqie Bridge' : state.phase ? 'Đang lấy score' : '',
-    state.yearsRunning ? (window.fqShareApiFetchBookPage ? 'Đang lấy năm chương, tag và gender' : 'Đang lấy năm chương') : '',
+    state.phase === 'bridge' ? 'Đang lấy score và metadata qua Fanqie Bridge' : state.phase ? 'Đang lấy score' : '',
+    state.yearsRunning ? (window.fqShareApiFetchBookPage ? 'Đang đọc WEB: năm chương, tag và gender' : 'Đang lấy năm chương') : '',
   ].filter(Boolean).join(' · ');
   const policyNote = state.rows.length && !state.cleanupPolicy ? 'Chưa tải được cấu hình cleanup theo năm.' : '';
   const statusText = state.running
@@ -357,6 +370,7 @@ function fqIdScoreRender() {
   fqIdScoreEl('clear').disabled = state.running;
   fqIdScoreEl('stop').disabled = !state.running || state.stopped;
   fqIdScoreEl('retry').disabled = state.running || !retryCount;
+  if (fqIdScoreEl('bridge')) fqIdScoreEl('bridge').disabled = state.running || !retryCount;
   const copyable = sorted.some(row => row.status === 'done' || row.status === 'error');
   fqIdScoreEl('copy').disabled = !copyable;
   fqIdScoreEl('copy-table').disabled = !copyable;
@@ -414,9 +428,9 @@ function fqIdScoreClear() {
   fqIdScoreRender();
 }
 
-async function fqIdScoreStart(retry = false) {
+async function fqIdScoreStart(retry = false, useBridge = false) {
   const state = fqIdScoreState;
-  if (state.running) return;
+  if (state.running || state.yearsRunning) return;
   let policy;
   try {
     [, policy] = await Promise.all([
@@ -441,7 +455,7 @@ async function fqIdScoreStart(retry = false) {
     state.page = 1;
   }
   state.cleanupPolicy = policy;
-  if (retry) return fqIdScoreRetryMissing();
+  if (retry) return fqIdScoreRetryMissing(useBridge);
   const queue = fqIdScoreSorted().filter(row => row.status !== 'done');
   if (!queue.length && !fqIdScoreSorted().some(fqIdScoreNeedsYears)) {
     fqIdScoreRender();
@@ -466,12 +480,7 @@ async function fqIdScoreStart(retry = false) {
       try {
         // Same response supplies score and display-only metadata.
         // Never call the normal score side-effect path.
-        const bridgePhase = state.phase === 'bridge';
-        const fetchMeta = window.fqShareApiFetchBookMeta;
-        if (bridgePhase && typeof fetchMeta !== 'function') throw new Error('Fanqie Bridge chưa sẵn sàng; cập nhật công cụ score rồi thử lại.');
-        // Use the same fallback-enabled helper as Daily, without requestScore's
-        // shared-cache, automatic-read or persistent-status side effects.
-        const response = bridgePhase ? await fetchMeta(row.id, {deferBridge: false}) : await fetchScore(row.id);
+        const response = await fetchScore(row.id);
         const book = response?.book_info || response?.data?.book_info;
         if (book && typeof book === 'object' && !Array.isArray(book) && Object.keys(book).length) {
           fqIdScoreMergeMeta(row, response);
@@ -490,6 +499,7 @@ async function fqIdScoreStart(retry = false) {
         const value = raw == null ? '' : String(raw).trim();
         if (!value) throw new Error('Score trống; có thể thử lại.');
         const na = /^N\/?A$/i.test(value);
+        row.shareScoreNA = na;
         if (na) {
           row.status = 'done';
           row.score = null;
@@ -501,7 +511,7 @@ async function fqIdScoreStart(retry = false) {
         }
         const score = Number(value);
         if (!na && (!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(value) || !Number.isFinite(score) || score < 0 || score > 10)) throw new Error('Score trả về không hợp lệ.');
-        row.scoreUnavailableBoth = na && bridgePhase;
+        row.scoreUnavailableBoth = false;
         row.score = na ? null : score;
         row.display = na ? 'N/A' : value;
         row.status = 'done';
@@ -514,10 +524,11 @@ async function fqIdScoreStart(retry = false) {
       fqIdScoreScheduleRender();
     }
   };
-  // Initial scan is Share API only. No APP relay or WEB page request
-  // until the user explicitly presses Retry.
+  // Initial scan uses Share API and WEB source only; APP relay is manual.
   try {
-    await Promise.all(Array.from({ length: Math.min(5, queue.length) }, worker));
+    await Promise.all([fqIdScoreLoadYears(scoreReady), Promise.all(Array.from({ length: Math.min(5, queue.length) }, worker)).finally(() => {
+      for (const gate of scoreReady.values()) gate.resolve();
+    })]);
   } finally {
     state.running = false;
     state.phase = '';
