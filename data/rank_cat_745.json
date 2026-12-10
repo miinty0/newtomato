@@ -1,9 +1,9 @@
 {
-  "update_time": "2026-12-10 14:48:54",
+  "update_time": "2026-12-10 17:08:48",
   "update_date": "2026-12-10",
   "category_id": 745,
   "total_count": 796,
-  "new_count": 6,
+  "new_count": 0,
   "books": [
     {
       "book_id": "7590727777817480254",
@@ -6253,7 +6253,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/f90336670b0b6ac93fd8418df1faedba",
       "last_chapter_time": 1782591910,
       "first_chapter_time": 1772673751,
-      "currentPos": 255,
+      "currentPos": 252,
       "rankPosDiff": 0,
       "read_count": "12570",
       "rankMold": 2
@@ -9917,7 +9917,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2ob02b5a026ef530d511bca5df9a879e58",
       "last_chapter_time": 1773043295,
       "first_chapter_time": 1743906246,
-      "currentPos": 246,
+      "currentPos": 240,
       "rankPosDiff": 0,
       "read_count": "13833",
       "rankMold": 2
@@ -15746,7 +15746,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o6d909e83678dd93819444b75cc34db74",
       "last_chapter_time": 1789816857,
       "first_chapter_time": 1776333657,
-      "currentPos": 197,
+      "currentPos": 190,
       "rankPosDiff": 0,
       "rankMold": 2
     },
