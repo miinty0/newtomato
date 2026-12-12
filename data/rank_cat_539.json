@@ -1,8 +1,8 @@
 {
-  "update_time": "2026-12-11 18:47:49",
-  "update_date": "2026-12-11",
+  "update_time": "2026-12-12 19:06:58",
+  "update_date": "2026-12-12",
   "category_id": 539,
-  "total_count": 602,
+  "total_count": 604,
   "new_count": 2,
   "books": [
     {
@@ -12291,7 +12291,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o7a6c08914277c687073f58348a90714c",
       "last_chapter_time": 1795881581,
       "first_chapter_time": 1792867752,
-      "currentPos": 50,
+      "currentPos": 49,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -12312,7 +12312,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o5db039c398d68cdfcd95a4ce067ad0d6",
       "last_chapter_time": 1796046107,
       "first_chapter_time": 1793768724,
-      "currentPos": 62,
+      "currentPos": 59,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -12353,7 +12353,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o3dd7fd16ade86fd6caf094ba0ca61fe3",
       "last_chapter_time": 1796214699,
       "first_chapter_time": 1794480040,
-      "currentPos": 9,
+      "currentPos": 8,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -12373,7 +12373,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o34db351622e2031df5bb6027b34bcc37",
       "last_chapter_time": 1796120402,
       "first_chapter_time": 1795434431,
-      "currentPos": 38,
+      "currentPos": 37,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -12633,7 +12633,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2od925194d14fe5c7eddea1539004a1239",
       "last_chapter_time": 1796482590,
       "first_chapter_time": 1792633370,
-      "currentPos": 82,
+      "currentPos": 78,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -12695,7 +12695,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o6886c9961d3b54549eca13353d3a9a7b",
       "last_chapter_time": 1796522432,
       "first_chapter_time": 1795509297,
-      "currentPos": 107,
+      "currentPos": 104,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -12737,7 +12737,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o901e1d325f097fe0f205d5026737fc78",
       "last_chapter_time": 1796654165,
       "first_chapter_time": 1790784082,
-      "currentPos": 63,
+      "currentPos": 57,
       "rankPosDiff": 2,
       "rankMold": 2
     },
@@ -12758,7 +12758,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o93b5e3f1ec721257ff989a94bde7ad9e",
       "last_chapter_time": 1796043132,
       "first_chapter_time": 1796202002,
-      "currentPos": 278,
+      "currentPos": 273,
       "rankPosDiff": 0,
       "rankMold": 2
     },
@@ -13048,7 +13048,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o35e2b15ed484126302eb1e0b16fcf551",
       "last_chapter_time": 1796811627,
       "first_chapter_time": 1791604872,
-      "currentPos": 129,
+      "currentPos": 127,
       "rankPosDiff": 1,
       "rankMold": 1
     },
@@ -13091,7 +13091,47 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o4cf1c4a4584bfa699255e53c57267eee",
       "last_chapter_time": 1796923097,
       "first_chapter_time": 1795681203,
-      "currentPos": 84,
+      "currentPos": 70,
+      "rankPosDiff": 0,
+      "rankMold": 1
+    },
+    {
+      "book_id": "7201031526555847719",
+      "book_name": "高颜值狗命专家",
+      "author": "顾絮影",
+      "tags": [
+        "悬疑脑洞",
+        "穿越",
+        "灵异",
+        "无敌",
+        "悬疑"
+      ],
+      "abstract": "非典型无限流快穿，全世界都爱男主角，男女都有，超级无敌杰克苏，没有逻辑xp之作，雷者渗入，注意，男女都有，但男主不会爱上任何人。\n简介无力，移步正文。",
+      "status": "Ongoing",
+      "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o0e4a589ffa61103dd418ab58adf89844",
+      "last_chapter_time": 1797061406,
+      "first_chapter_time": 1676621308,
+      "currentPos": 162,
+      "rankPosDiff": 0,
+      "rankMold": 2
+    },
+    {
+      "book_id": "7710249382641159192",
+      "book_name": "恐怖游戏爆改诡异恋综",
+      "author": "如溏",
+      "tags": [
+        "悬疑脑洞",
+        "幻想言情",
+        "直播",
+        "灵异",
+        "惊悚游戏"
+      ],
+      "abstract": "深渊恐怖游戏入侵人间满一年，血色天幕笼罩大地，屠戮不休。\n谁知周年庆竟整出离谱企划——开播人诡相亲全域直播综艺！\n幸存者人人惶恐猜疑，分不清这是深渊恩赐还是致命圈套。\n而岑迟手握独一天赋【终末位】，顺利拿下节目专属摄像一职。\n【天赋：终末位\n介绍：持有该天赋者，无论做任何事都将处于末位。包括但不限制于：奖励、伤害，诅咒，猎杀……以及死亡。】\n痴迷诡异研究的她一眼看穿这场综艺背后的秘密，毫不犹豫接下工作。\n同时话唠血厚的陆珹也被迫出任主持。\n节目仅有的两名工作人员，硬着头皮撑起这场凶险直播。\n可是无法容忍任何声音的雪女、控制欲让人窒息的丝萝、厌美喜欢普通的镜男以及拥有无数朋友的人鱼公主……\n这样的诡异能顺利在节目之中，找到自己的恋爱对象嘛？\n常年直面诡异波澜不惊的岑迟，后知后觉发现——各路诡异似乎都对她格外上心，三番四次的要选她。\n她似乎成为了诡异界的万人迷？\n岑迟有些沉默：可是她是摄像师，不能是恋爱嘉宾呀！",
+      "status": "Ongoing",
+      "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o323321b74b2576d649cd647738d52789",
+      "last_chapter_time": 1797071373,
+      "first_chapter_time": 1795182815,
+      "currentPos": 95,
       "rankPosDiff": 0,
       "rankMold": 1
     }
