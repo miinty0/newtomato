@@ -874,6 +874,15 @@
   <progress id="read-queue-progress" value="0" max="1" style="width:100%"></progress>
   <textarea id="read-queue-ids" readonly rows="4" style="width:100%;margin:12px 0;box-sizing:border-box" aria-label="ID chưa lưu" placeholder="Không còn ID chưa lưu"></textarea>
   <div class="action-row"><button class="btn btn-outline btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('read-queue-ids').value).then(()=>toast('Đã copy ID','ok')).catch(error=>toast(error.message,'err'))">Copy ID chưa lưu</button><button class="btn btn-success btn-sm" id="read-queue-retry" onclick="fqRetryAutomaticRead().catch(error=>toast(error.message,'err'))">Lưu ngay / Thử lại</button></div>
+  <section class="home-read-import" aria-labelledby="queue-read-import-title" style="margin-top:16px">
+    <div class="home-read-title" id="queue-read-import-title">Thêm ID vào read.json</div>
+    <div class="home-read-help">Dán fanqie_id, ngăn cách bằng dấu | hoặc xuống dòng. ID hợp lệ sẽ vào hàng chờ và truyện sẽ ẩn ngay.</div>
+    <textarea id="queue-read-import-ids" rows="4" spellcheck="false" aria-labelledby="queue-read-import-title" placeholder="fanqie_id | fanqie_id | ..." oninput="updateHomeReadPreview('queue-read-import')"></textarea>
+    <div class="home-read-actions">
+      <span id="queue-read-import-preview" role="status" aria-live="polite">Dán ID để đưa vào queue read.</span>
+      <button class="btn btn-success btn-sm" id="queue-read-import-save" onclick="saveHomeReadIds('queue-read-import')" disabled>✓ Thêm vào Queue Read</button>
+    </div>
+  </section>
   <p style="font-size:12px;color:var(--muted)">Queue của phiên trang này; dữ liệu chưa lưu được giữ trong profile trình duyệt. Cleanup chạy riêng.</p>
 </dialog>
 <!-- ── Toast ── -->
@@ -1929,10 +1938,10 @@ function parseHomeReadIds(value) {
   return { ids: [...new Set(tokens.filter(isReadBookId))], invalid };
 }
 
-function updateHomeReadPreview() {
-  const input = document.getElementById('home-read-ids');
-  const preview = document.getElementById('home-read-preview');
-  const button = document.getElementById('home-read-save');
+function updateHomeReadPreview(prefix = 'home-read') {
+  const input = document.getElementById(prefix + '-ids');
+  const preview = document.getElementById(prefix + '-preview');
+  const button = document.getElementById(prefix + '-save');
   const { ids, invalid } = parseHomeReadIds(input.value);
   preview.classList.toggle('invalid', invalid.length > 0);
   preview.textContent = invalid.length
@@ -1974,13 +1983,18 @@ function showReadQueueResult({ added, existing, invalid }) {
   toast(messages.join('. ') + '.', invalid ? 'err' : 'ok');
 }
 
-async function saveHomeReadIds() {
-  const input = document.getElementById('home-read-ids');
+async function saveHomeReadIds(prefix = 'home-read') {
+  const input = document.getElementById(prefix + '-ids');
   const { ids, invalid } = parseHomeReadIds(input.value);
-  if (invalid.length || !ids.length) { updateHomeReadPreview(); return; }
+  if (invalid.length || !ids.length) { updateHomeReadPreview(prefix); return; }
   const result = queueReadIds(new Set(ids));
   input.value = '';
-  updateHomeReadPreview();
+  updateHomeReadPreview(prefix);
+  renderReadQueueStatus();
+  if (prefix === 'queue-read-import') {
+    document.getElementById(prefix + '-preview').textContent =
+      `Đã thêm ${result.added} ID vào queue · ${result.existing} ID đã lưu hoặc đang chờ.`;
+  }
   showReadQueueResult(result);
 }
 
