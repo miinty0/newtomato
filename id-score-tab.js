@@ -168,7 +168,7 @@ async function fqIdScoreRetryMissing(useBridge = false) {
   const update = async (row, fetcher, options) => {
     if (typeof fetcher !== 'function') return { attempted: false, na: false };
     try {
-      const response = await fetcher(row.id, options);
+      const response = await dualScoreRequest(() => fetcher(row.id, options));
       fqIdScoreMergeMeta(row, response);
       if ([0, 1, 2].includes(response?.gender)) row.categoryGender = response.gender;
       if (Array.isArray(response?.tags) && response.tags.length) row.fullTags = [...new Set([...(row.fullTags || []), ...response.tags])];
@@ -226,7 +226,7 @@ async function fqIdScoreRetryMissing(useBridge = false) {
       if (row.chapterYearsChecked && !fqIdScoreMissingFields(row).some(f => ['gender', 'full tag', 'Y-Y'].includes(f))) continue;
       row.chapterYearsLoading = true;
       try {
-        const d = await page(row.id);
+        const d = await dualScoreRequest(() => page(row.id));
         if (Array.isArray(d?.tags) && d.tags.length) row.fullTags = [...new Set([...(row.fullTags || []), ...d.tags])];
         if ([0, 1, 2].includes(d?.gender)) row.categoryGender = d.gender;
         row.fanqieFirstYear = fqIdScoreYear(d?.first_chapter_time) || row.fanqieFirstYear;
@@ -277,7 +277,7 @@ async function fqIdScoreLoadYears(scoreReady = new Map()) {
       if (state.stopped || row.manuallyHidden || fqIdScoreCleanupHidden(row) || !needsPage(row)) continue;
       row.chapterYearsLoading = true;
       try {
-        const details = await fetchDetails(row.id);
+        const details = await dualScoreRequest(() => fetchDetails(row.id));
         if (Array.isArray(details?.tags) && details.tags.length) row.fullTags = [...new Set([...(row.fullTags || []), ...details.tags])];
         if ([0, 1, 2].includes(details?.gender)) row.categoryGender = details.gender;
         row.fanqieLastYear = fqIdScoreYear(details?.last_chapter_time) || row.fanqieLastYear;
@@ -480,7 +480,7 @@ async function fqIdScoreStart(retry = false, useBridge = false) {
       try {
         // Same response supplies score and display-only metadata.
         // Never call the normal score side-effect path.
-        const response = await fetchScore(row.id);
+        const response = await dualScoreRequest(() => fetchScore(row.id));
         const book = response?.book_info || response?.data?.book_info;
         if (book && typeof book === 'object' && !Array.isArray(book) && Object.keys(book).length) {
           fqIdScoreMergeMeta(row, response);

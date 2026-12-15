@@ -141,6 +141,7 @@
     display: flex; align-items: center; gap: 6px;
   }
   .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-btn.dual-running::after { content: ' ●'; color: #16a34a; font-size: 11px; }
   .tab-btn:hover:not(.active) { color: var(--text); }
 
   /* ── Global status filter (Ongoing / Completed / All) ── */
@@ -1261,6 +1262,39 @@ const STATUS_FILTER_KEY = 'fq_status_filter';
 let statusFilter = localStorage.getItem(STATUS_FILTER_KEY) || 'all';
 if (!['all', 'Ongoing', 'Completed', 'Hidden'].includes(statusFilter)) statusFilter = 'all';
 let lastRegularTab = 'home';
+// Dual mode: one ordinary scan slot, independent of the ID-score view.
+let dualOrdinaryTab = 'home';
+function dualOrdinaryAllowed(tab) { return dualOrdinaryTab === tab; }
+function dualSelectOrdinary(tab) {
+  if (tab === 'idscore' || tab === 'home') return true;
+  if (tab !== 'rankings' && dualOrdinaryTab === 'rankings' &&
+      typeof fqRankingState !== 'undefined' && fqRankingState.busy) {
+    toast('Bảng Fanqie đang lấy bảng. Dừng hoặc hoàn tất lượt này trước khi đổi tab quét.', '');
+    return false;
+  }
+  if (dualOrdinaryTab !== tab && scoreRetryState.running) scoreRetryState.cancelled = true;
+  dualOrdinaryTab = tab;
+  return true;
+}
+// Shared FIFO cap for score/metadata calls from both lanes.
+let dualScoreInFlight = 0;
+const dualScoreQueue = [];
+function dualScoreRequest(work) {
+  return new Promise((resolve, reject) => {
+    dualScoreQueue.push({work, resolve, reject});
+    dualDrainScoreQueue();
+  });
+}
+function dualDrainScoreQueue() {
+  while (dualScoreInFlight < 8 && dualScoreQueue.length) {
+    const job = dualScoreQueue.shift();
+    dualScoreInFlight++;
+    Promise.resolve().then(job.work).then(job.resolve, job.reject).finally(() => {
+      dualScoreInFlight--;
+      dualDrainScoreQueue();
+    });
+  }
+}
 
 // ── Shared pagination for the three book tabs ──
 // Only the current slice exists in the DOM, so score loading is capped at the
@@ -1369,6 +1403,7 @@ function setStatusFilter(value) {
   booksPage.daily = booksPage.category = booksPage.rankcat = booksPage.special = 1;
 
   if (value === 'Hidden') {
+    if (!dualSelectOrdinary('special')) { statusFilter = 'all'; localStorage.setItem(STATUS_FILTER_KEY, statusFilter); updateStatusFilterUI(); return; }
     const activePanel = document.querySelector('.tab-panel.active');
     if (activePanel && activePanel.id !== 'tab-special') lastRegularTab = activePanel.id.slice(4);
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
@@ -1466,6 +1501,7 @@ function toast(msg, type = '') {
 // Tabs
 
 function switchTab(id, btn) {
+  if (!dualSelectOrdinary(id)) return;
   flushStatusesAtViewBoundary();
   const exitingHidden = statusFilter === 'Hidden';
   if (exitingHidden) {
@@ -2896,7 +2932,7 @@ function qualifiedScanRoot(tab) {
 function qualifiedScanIsCurrent(state) {
   return qualifiedScoreScans.get(state.tab) === state &&
     qualifiedScanRoot(state.tab)?.dataset.qualifiedPaging === '1' &&
-    document.getElementById('tab-' + state.tab)?.classList.contains('active');
+    dualOrdinaryAllowed(state.tab);
 }
 
 function refreshQualifiedMatches(state) {
@@ -2906,7 +2942,7 @@ function refreshQualifiedMatches(state) {
 }
 
 function drawQualifiedScorePage(state) {
-  if (!qualifiedScanIsCurrent(state)) return;
+  if (!qualifiedScanIsCurrent(state) || !document.getElementById('tab-' + state.tab)?.classList.contains('active')) return;
   const tab = state.tab;
   const root = qualifiedScanRoot(tab);
   unobserveScoresIn(root);
@@ -3226,7 +3262,7 @@ function requestScore(bookId, options = {}) {
   }
 
   const request = Promise.resolve()
-    .then(() => fetchFn(bookId, options))
+    .then(() => dualScoreRequest(() => fetchFn(bookId, options)))
     .then(metadata => {
       const score = metadata && typeof metadata === 'object' ? metadata.score : metadata;
       const cleaned = considerFetchedCleanup(bookId, metadata);
@@ -4909,7 +4945,15 @@ function setScoreTabIndicator(status) {
 
 function refreshScoreTabIndicator() {
   const scans = [...qualifiedScoreScans.values()].filter(state => qualifiedScanIsCurrent(state));
-  const active = scoreRetryState.running || scoreBridgeTailActive ||
+  const idRunning = typeof fqIdScoreState !== 'undefined' && (fqIdScoreState.running || fqIdScoreState.yearsRunning);
+  const rankRunning = typeof fqRankingState !== 'undefined' && (fqRankingState.busy || (typeof fqRankingFirstTimeWorker !== 'undefined' && !!fqRankingFirstTimeWorker));
+  document.querySelectorAll('.tabs-bar .tab-btn[data-tab]').forEach(btn => {
+    const tab = btn.dataset.tab;
+    const running = tab === 'idscore' ? idRunning :
+      dualOrdinaryAllowed(tab) && (scans.some(state => state.tab === tab && state.running) || (tab === 'rankings' && rankRunning));
+    btn.classList.toggle('dual-running', !!running);
+  });
+  const active = idRunning || rankRunning || scoreRetryState.running || scoreBridgeTailActive ||
     !!scoreBridgeTailTimer || scoreRequests.size > 0 ||
     scans.some(state => state.running);
   if (active) scoreTabHasRun = true;
@@ -4929,8 +4973,8 @@ setInterval(refreshScoreTabIndicator, 400);
 loadConfig();
 </script>
 <script src="ranking-utils.js?v=20261023-bulk"></script>
-<script src="ranking-tab.js?v=20261204-shared-read"></script>
-<script src="id-score-tab.js?v=17"></script>
+<script src="ranking-tab.js?v=20261215-dual"></script>
+<script src="id-score-tab.js?v=18-dual"></script>
 <script src="read-removal.js"></script>
 </body>
 </html>

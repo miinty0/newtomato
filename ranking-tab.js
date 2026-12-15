@@ -81,7 +81,7 @@ function fqQueueRankingFirstTimes(books) {
   }
   // Never compete with the many ranking/score API calls made by "Chạy tất cả bảng".
   // Finish collecting the unique IDs first; then hydrate them in small batches.
-  if (fqRankingBatch.running || !fqRankingState.worker || fqRankingState.worker.closed) return;
+  if (!dualOrdinaryAllowed('rankings') || fqRankingBatch.running || !fqRankingState.worker || fqRankingState.worker.closed) return;
   if (fqRankingFirstTimeWorker || !fqRankingFirstTimePending.size) return;
   fqRankingFirstTimeError = '';
   fqRankingFirstTimeFailures = [];
@@ -89,7 +89,7 @@ function fqQueueRankingFirstTimes(books) {
   let consecutiveEmptyBatches = 0;
   fqRankingFirstTimeWorker = (async () => {
     console.info('[Bảng Fanqie] Bắt đầu lấy ngày chương đầu, chờ:', fqRankingFirstTimePending.size);
-    while (fqRankingFirstTimePending.size && !fqRankingBatch.running &&
+    while (dualOrdinaryAllowed('rankings') && fqRankingFirstTimePending.size && !fqRankingBatch.running &&
       fqRankingState.worker && !fqRankingState.worker.closed) {
       for (const id of fqRankingFirstTimePending) if (fqRankingSkipFirstTime(id)) fqRankingFirstTimePending.delete(id);
       if (!fqRankingFirstTimePending.size) break;
@@ -426,6 +426,7 @@ function fqRankingChanged(resetCategory = false) {
 }
 
 async function fqFetchRankings(append, targetOverride) {
+  if (!dualOrdinaryAllowed('rankings')) return;
   if (fqRankingBatch.running || fqRankingState.busy || append && !fqRankingState.more) return;
   if (!append) {
     fqRankingBatch.aggregate = false; fqRankingBatch.remaining = [];
@@ -746,6 +747,7 @@ function fqStopRankingBatch() {
   fqRankingBatch.controller.abort();
 }
 async function fqRunRankingBatch(mode) {
+  if (!dualOrdinaryAllowed('rankings')) return;
   if (fqRankingBatch.running || fqRankingState.busy) return;
   if (!fqRankingState.initialized) { await initRankings(); if (!fqRankingState.initialized) return; }
   if (!fqRankingState.worker || fqRankingState.worker.closed) {
