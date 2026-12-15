@@ -1265,14 +1265,21 @@ let lastRegularTab = 'home';
 // Dual mode: one ordinary scan slot, independent of the ID-score view.
 let dualOrdinaryTab = 'home';
 function dualOrdinaryAllowed(tab) { return dualOrdinaryTab === tab; }
-function dualSelectOrdinary(tab) {
-  if (tab === 'idscore' || tab === 'home') return true;
-  if (tab !== 'rankings' && dualOrdinaryTab === 'rankings' &&
-      typeof fqRankingState !== 'undefined' && fqRankingState.busy) {
-    toast('Bảng Fanqie đang lấy bảng. Dừng hoặc hoàn tất lượt này trước khi đổi tab quét.', '');
+function dualOrdinaryBusy() {
+  return [...qualifiedScoreScans.values()].some(state => state.running) ||
+    scoreRetryState.running || scoreRequests.size > 0 || scoreBridgeTailActive ||
+    (typeof fqRankingState !== 'undefined' && (fqRankingState.busy ||
+      (typeof fqRankingFirstTimeWorker !== 'undefined' && !!fqRankingFirstTimeWorker)));
+}
+// Navigation never transfers the scan slot. Claim it only for actual work.
+function dualClaimOrdinary(tab, explicit = false) {
+  if (tab === 'idscore' || tab === 'home' || !tab) return false;
+  if (dualOrdinaryAllowed(tab)) return true;
+  if (dualOrdinaryBusy()) {
+    if (explicit) toast('Tab khác đang quét. Bạn vẫn có thể xem tab này; hãy đợi lượt quét kết thúc trước khi chạy mới.', '');
     return false;
   }
-  if (dualOrdinaryTab !== tab && scoreRetryState.running) scoreRetryState.cancelled = true;
+  if (!explicit && !document.getElementById('tab-' + tab)?.classList.contains('active')) return false;
   dualOrdinaryTab = tab;
   return true;
 }
@@ -1403,7 +1410,6 @@ function setStatusFilter(value) {
   booksPage.daily = booksPage.category = booksPage.rankcat = booksPage.special = 1;
 
   if (value === 'Hidden') {
-    if (!dualSelectOrdinary('special')) { statusFilter = 'all'; localStorage.setItem(STATUS_FILTER_KEY, statusFilter); updateStatusFilterUI(); return; }
     const activePanel = document.querySelector('.tab-panel.active');
     if (activePanel && activePanel.id !== 'tab-special') lastRegularTab = activePanel.id.slice(4);
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
@@ -1501,7 +1507,6 @@ function toast(msg, type = '') {
 // Tabs
 
 function switchTab(id, btn) {
-  if (!dualSelectOrdinary(id)) return;
   flushStatusesAtViewBoundary();
   const exitingHidden = statusFilter === 'Hidden';
   if (exitingHidden) {
@@ -2929,10 +2934,12 @@ function qualifiedScanRoot(tab) {
   return document.getElementById(tab === 'rankings' ? 'rankings-books' : tab === 'daily' ? 'daily-books' : tab === 'category' ? 'cat-panels' : 'rankcat-books');
 }
 
-function qualifiedScanIsCurrent(state) {
+function qualifiedScanExists(state) {
   return qualifiedScoreScans.get(state.tab) === state &&
-    qualifiedScanRoot(state.tab)?.dataset.qualifiedPaging === '1' &&
-    dualOrdinaryAllowed(state.tab);
+    qualifiedScanRoot(state.tab)?.dataset.qualifiedPaging === '1';
+}
+function qualifiedScanIsCurrent(state) {
+  return qualifiedScanExists(state) && dualOrdinaryAllowed(state.tab);
 }
 
 function refreshQualifiedMatches(state) {
@@ -2942,7 +2949,7 @@ function refreshQualifiedMatches(state) {
 }
 
 function drawQualifiedScorePage(state) {
-  if (!qualifiedScanIsCurrent(state) || !document.getElementById('tab-' + state.tab)?.classList.contains('active')) return;
+  if (!qualifiedScanExists(state) || !document.getElementById('tab-' + state.tab)?.classList.contains('active')) return;
   const tab = state.tab;
   const root = qualifiedScanRoot(tab);
   unobserveScoresIn(root);
@@ -3008,7 +3015,7 @@ function advanceQualifiedCursor(state) {
 }
 
 async function scanQualifiedScorePage(state) {
-  if (state.running || (state.errors && (state.tab !== 'rankings' || state.cursor >= state.candidates.length)) || !qualifiedScanIsCurrent(state)) return;
+  if (state.running || (state.errors && (state.tab !== 'rankings' || state.cursor >= state.candidates.length)) || !qualifiedScanExists(state)) return;
   state.pendingScoreIds ||= new Set();
   state.examinedIds ||= new Set();
   const target = state.rankMax !== null && state.rankMax !== undefined ? Infinity : (booksPage[state.tab] || 1) * BOOKS_PER_PAGE;
@@ -3018,6 +3025,7 @@ async function scanQualifiedScorePage(state) {
     drawQualifiedScorePage(state);
     return;
   }
+  if (!dualClaimOrdinary(state.tab)) return;
   state.running = true;
   state.phase = 'share';
   scoreSharePhaseDepth++;
@@ -3084,6 +3092,7 @@ async function scanQualifiedScorePage(state) {
 function retryQualifiedScoreScan(tab) {
   const state = qualifiedScoreScans.get(tab);
   if (!state) return;
+  if (!dualClaimOrdinary(tab, true)) return;
   state.errors = 0;
   state.retryPending = true;
   scanQualifiedScorePage(state).catch(error => toast(error.message, 'err'));
@@ -3407,6 +3416,8 @@ async function retryLoadingScores() {
     return;
   }
 
+  const tab = document.querySelector('.tab-panel.active')?.id.slice(4);
+  if (!dualClaimOrdinary(tab, true)) return;
   scoreRetryState.running = true;
   scoreRetryState.cancelled = false;
   let round = 0;
@@ -3541,6 +3552,8 @@ function fetchScoreForBadge(el, attempts = 0) {
     setTimeout(() => fetchScoreForBadge(el, attempts + 1), 200);
     return;
   }
+  const tab = el.closest('.tab-panel')?.id.slice(4);
+  if (!dualClaimOrdinary(tab)) return;
   requestScoreDirect(bookId).catch(() => {
     // Leave it in loading state. Retry only failed IDs on the next manual pass.
   });
@@ -4973,7 +4986,7 @@ setInterval(refreshScoreTabIndicator, 400);
 loadConfig();
 </script>
 <script src="ranking-utils.js?v=20261023-bulk"></script>
-<script src="ranking-tab.js?v=20261215-dual"></script>
+<script src="ranking-tab.js?v=20261215-dual-view"></script>
 <script src="id-score-tab.js?v=18-dual"></script>
 <script src="read-removal.js"></script>
 </body>

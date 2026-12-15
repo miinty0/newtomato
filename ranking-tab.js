@@ -81,8 +81,8 @@ function fqQueueRankingFirstTimes(books) {
   }
   // Never compete with the many ranking/score API calls made by "Chạy tất cả bảng".
   // Finish collecting the unique IDs first; then hydrate them in small batches.
-  if (!dualOrdinaryAllowed('rankings') || fqRankingBatch.running || !fqRankingState.worker || fqRankingState.worker.closed) return;
-  if (fqRankingFirstTimeWorker || !fqRankingFirstTimePending.size) return;
+  if (fqRankingBatch.running || !fqRankingState.worker || fqRankingState.worker.closed) return;
+  if (fqRankingFirstTimeWorker || !fqRankingFirstTimePending.size || !dualClaimOrdinary('rankings')) return;
   fqRankingFirstTimeError = '';
   fqRankingFirstTimeFailures = [];
   const failedIds = new Set();
@@ -368,7 +368,7 @@ window.addEventListener('storage', event => { if (event.key === fqRankingProgres
 fqScheduleRankingCheckDayReset();
 
 async function initRankings() {
-  if (fqRankingState.initialized) { renderRankings(); return; }
+  if (fqRankingState.initialized) { renderRankings(); fqQueueRankingFirstTimes(fqRankingState.books); return; }
   fqRankingState.initialized = true;
   fqRankEl('fq-ranking-info').textContent = 'Đang tải snapshot bảng Fanqie…';
   try {
@@ -426,8 +426,8 @@ function fqRankingChanged(resetCategory = false) {
 }
 
 async function fqFetchRankings(append, targetOverride) {
-  if (!dualOrdinaryAllowed('rankings')) return;
   if (fqRankingBatch.running || fqRankingState.busy || append && !fqRankingState.more) return;
+  if (!dualClaimOrdinary('rankings', !targetOverride)) return;
   if (!append) {
     fqRankingBatch.aggregate = false; fqRankingBatch.remaining = [];
     fqRankingBatch.checkpoints.clear();
@@ -747,8 +747,8 @@ function fqStopRankingBatch() {
   fqRankingBatch.controller.abort();
 }
 async function fqRunRankingBatch(mode) {
-  if (!dualOrdinaryAllowed('rankings')) return;
   if (fqRankingBatch.running || fqRankingState.busy) return;
+  if (!dualClaimOrdinary('rankings', true)) return;
   if (!fqRankingState.initialized) { await initRankings(); if (!fqRankingState.initialized) return; }
   if (!fqRankingState.worker || fqRankingState.worker.closed) {
     toast('Kết nối tab Fanqie trước khi chạy hàng loạt.', 'err'); return;
