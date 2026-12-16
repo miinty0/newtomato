@@ -963,7 +963,7 @@
     <div class="cat-toolbar">
       <div class="search-wrap">
         <span class="search-icon">🔍</span>
-        <input id="daily-search" type="text" placeholder="Nhập nhiều từ khóa, cách bằng dấu cách: 快穿 无CP (phải khớp tất cả)…" oninput="filterDailyBooks()" />
+        <input id="daily-search" type="text" placeholder="Tìm từ khóa: A AND B, A OR B, (A OR B) NOT C…" oninput="filterDailyBooks()" />
       </div>
       <label class="score-filter-control" title="Ngưỡng Score dùng chung cho Hằng ngày, Category và Rankcat. Để trống để hiện tất cả.">Score ≥ <input id="daily-score-min" type="number" min="0" max="10" step="0.1" placeholder="Tất cả" onchange="setScoreMinimum('daily', this)" /></label>
       <label class="score-filter-control" title="Chỉ lấy score và hiện truyện có thứ hạng từ 1 đến giới hạn này. Để trống để không giới hạn.">Hạng ≤ <input id="daily-rank-max" type="number" min="1" step="1" placeholder="Tất cả" onchange="setScoreListLimit('daily', 'rank', this)" /></label>
@@ -1012,7 +1012,7 @@
       </div>
       <div class="search-wrap">
         <span class="search-icon">🔍</span>
-        <input id="cat-search" type="text" placeholder="Nhập nhiều từ khóa, cách bằng dấu cách: 快穿 无CP (phải khớp tất cả)…" oninput="filterCatBooks()" />
+        <input id="cat-search" type="text" placeholder="Tìm từ khóa: A AND B, A OR B, (A OR B) NOT C…" oninput="filterCatBooks()" />
       </div>
       <button class="btn btn-outline btn-sm" id="cat-reload-btn" onclick="reloadCategory()" disabled>↻ Tải lại</button>
       <button class="btn btn-primary btn-sm" id="cat-show-all" onclick="showAllSavedCategories('category')" title="Chỉ tải và gộp các file dữ liệu đã có khi bấm nút này; dùng chung tìm kiếm, Score và Hạng.">▶ Hiển thị tất cả</button>
@@ -1080,7 +1080,7 @@
       </div>
       <div class="search-wrap">
         <span class="search-icon">🔍</span>
-        <input id="rc-search" type="text" placeholder="Nhập nhiều từ khóa, cách bằng dấu cách: 快穿 无CP (phải khớp tất cả)…" oninput="filterRcBooks()" />
+        <input id="rc-search" type="text" placeholder="Tìm từ khóa: A AND B, A OR B, (A OR B) NOT C…" oninput="filterRcBooks()" />
       </div>
 
       <button class="btn btn-outline btn-sm" id="rc-reload-btn" onclick="loadRankCat()" disabled>↻ Tải lại</button>
@@ -1192,7 +1192,7 @@
     <div class="cat-toolbar">
       <div class="search-wrap">
         <span class="search-icon">🔍</span>
-        <input id="special-search" type="text" placeholder="Tìm tên truyện, book_id, tag hoặc từ khóa…" oninput="filterSpecialBooks()" />
+        <input id="special-search" type="text" placeholder="Tìm tên, ID, tag: A AND B, A OR B, A NOT B…" oninput="filterSpecialBooks()" />
       </div>
     </div>
     <div class="read-submit-bar" id="special-read-bar" style="display:none">
@@ -4596,11 +4596,47 @@ async function loadRankCat() {
 }
 
 // Book matches search query in name, tags, or abstract
-function bookMatchesQuery(b, query) {
-  const keywords = String(query ?? '').toLowerCase().trim().split(/[\s,，;；|]+/u).filter(Boolean);
-  const fields = [b.book_name, b.abstract, ...(Array.isArray(b.tags) ? b.tags : [])]
-    .map(value => String(value ?? '').toLowerCase());
-  return keywords.every(keyword => fields.some(field => field.includes(keyword)));
+function compileBookQuery(query) {
+  const tokens = String(query ?? '').toLowerCase().match(/[()]|[^\s,，;；|()]+/gu) || [];
+  let i = 0;
+  const peek = () => tokens[i];
+  const term = () => {
+    const t = tokens[i++];
+    if (t === 'not') { const child = term(); return fields => !child(fields); }
+    if (t === '(') { const child = or(); if (tokens[i++] !== ')') throw Error('Missing )'); return child; }
+    if (!t || ['and','or',')'].includes(t)) throw Error('Missing keyword');
+    return fields => fields.some(field => field.includes(t));
+  };
+  const and = () => {
+    const terms = [term()];
+    while (i < tokens.length && peek() !== ')' && peek() !== 'or') {
+      if (peek() === 'and') i++;
+      terms.push(term());
+    }
+    return fields => terms.every(test => test(fields));
+  };
+  const or = () => {
+    const groups = [and()];
+    while (peek() === 'or') { i++; groups.push(and()); }
+    return fields => groups.some(test => test(fields));
+  };
+  if (!tokens.length) return () => true;
+  try { const test = or(); if (i !== tokens.length) throw Error('Unexpected token'); return test; }
+  catch { return () => false; }
+}
+
+// Cache the compiled expression while filtering a list of books.
+let cachedBookQuery = null;
+let cachedBookQueryTest = null;
+function bookMatchesQuery(b, query, includeId = false) {
+  const normalized = String(query ?? '').toLowerCase().trim();
+  if (cachedBookQuery !== normalized) {
+    cachedBookQuery = normalized;
+    cachedBookQueryTest = compileBookQuery(normalized);
+  }
+  const fields = [b.book_name, b.abstract, ...(Array.isArray(b.tags) ? b.tags : [])];
+  if (includeId) fields.push(normalizedBookId(b));
+  return cachedBookQueryTest(fields.map(value => String(value ?? '').toLowerCase()));
 }
 
 // ── Render: no query -> single selected category (mold split); query -> search across all loaded rank categories ──
@@ -4894,7 +4930,7 @@ function renderSpecial() {
   const query = document.getElementById('special-search').value.toLowerCase().trim();
   const availableBooks = specialBooks.filter(b => !automaticReadHidden.has(normalizedBookId(b)));
   const books = query ? availableBooks.filter(b =>
-    normalizedBookId(b).includes(query) || bookMatchesQuery(b, query)
+    bookMatchesQuery(b, query, true)
   ) : availableBooks;
   unobserveScoresIn(container);
   const hiddenCount = specialBooks.filter(b => b._specialHidden).length;
