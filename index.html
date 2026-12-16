@@ -813,6 +813,14 @@
 }
 .category-file-sync-status.error { background: #fff0ee; color: #9e3026; border-color: #edc2ba; }
 .category-file-sync-status[hidden] { display: none; }
+
+  .boolean-search-help { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font-size: 13px; color: var(--text); }
+  .boolean-search-help summary { cursor: pointer; font-weight: 600; color: var(--accent2); }
+  .boolean-search-help p { margin: 8px 0; line-height: 1.5; }
+  .boolean-search-help table { width: 100%; border-collapse: collapse; text-align: left; }
+  .boolean-search-help td, .boolean-search-help th { padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  .boolean-search-help code { white-space: normal; overflow-wrap: anywhere; color: var(--accent2); }
+  .boolean-search-help .help-table-wrap { overflow-x: auto; }
 </style>
 </head>
 <body>
@@ -971,6 +979,25 @@
       <button class="btn btn-outline btn-sm" onclick="copyQualifiedBookIds('daily')" title="Copy ID trong danh sách đang lọc, kể cả trang khác đã có score. Chưa có score sẽ bỏ qua khi bật ngưỡng.">📋 Copy ID đạt ngưỡng</button>
       <span id="daily-score-filter-info" class="section-meta"></span>
     </div>
+    <details class="boolean-search-help">
+      <summary>Hướng dẫn tìm kiếm nâng cao (AND / OR / NOT)</summary>
+      <p>Tìm trong tên truyện, giới thiệu và tags. Có thể nhập nhiều từ khóa và nhóm ngoặc; không phân biệt chữ hoa/thường.</p>
+      <div class="help-table-wrap"><table>
+        <thead><tr><th>Cú pháp</th><th>Điều kiện hiển thị</th></tr></thead>
+        <tbody>
+          <tr><td><code>A AND B AND C</code></td><td>Có đủ A, B và C.</td></tr>
+          <tr><td><code>A OR B OR C</code></td><td>Có ít nhất một trong A, B, C.</td></tr>
+          <tr><td><code>(A OR B OR C) AND D AND E</code></td><td>Có ít nhất một trong A, B, C và có cả D, E.</td></tr>
+          <tr><td><code>A NOT B</code></td><td>Có A, không có B.</td></tr>
+          <tr><td><code>(A AND B) NOT C</code></td><td>Có A và B, không có C.</td></tr>
+          <tr><td><code>A NOT (B OR C)</code></td><td>Có A, không có B cũng không có C.</td></tr>
+          <tr><td><code>(A OR B) AND (C OR D)</code></td><td>Có ít nhất một từ khóa trong mỗi nhóm.</td></tr>
+          <tr><td><code>A B</code>, <code>A,B</code>, <code>A;B</code>, <code>A|B</code></td><td>Cú pháp cũ: tương đương A AND B.</td></tr>
+        </tbody>
+      </table></div>
+      <p><strong>Thứ tự ưu tiên:</strong> ngoặc → NOT → AND → OR. Có thể lồng nhiều nhóm ngoặc. Cú pháp thiếu từ khóa hoặc thiếu ngoặc sẽ không trả về kết quả.</p>
+      <p><strong>Ví dụ:</strong> <code>(哈利波特 OR 霍格沃茨 OR HP) AND 无CP NOT 系统</code> — tìm truyện Harry Potter, bắt buộc có 无CP và loại trừ 系统.</p>
+    </details>
 
     <!-- Read submit bar -->
     <div class="read-submit-bar" id="daily-read-bar" style="display:none">
@@ -1034,6 +1061,25 @@
         </div>
       </div>
     </div>
+    <details class="boolean-search-help">
+      <summary>Hướng dẫn tìm kiếm nâng cao (AND / OR / NOT)</summary>
+      <p>Tìm trong tên truyện, giới thiệu và tags. Có thể nhập nhiều từ khóa và nhóm ngoặc; không phân biệt chữ hoa/thường.</p>
+      <div class="help-table-wrap"><table>
+        <thead><tr><th>Cú pháp</th><th>Điều kiện hiển thị</th></tr></thead>
+        <tbody>
+          <tr><td><code>A AND B AND C</code></td><td>Có đủ A, B và C.</td></tr>
+          <tr><td><code>A OR B OR C</code></td><td>Có ít nhất một trong A, B, C.</td></tr>
+          <tr><td><code>(A OR B OR C) AND D AND E</code></td><td>Có ít nhất một trong A, B, C và có cả D, E.</td></tr>
+          <tr><td><code>A NOT B</code></td><td>Có A, không có B.</td></tr>
+          <tr><td><code>(A AND B) NOT C</code></td><td>Có A và B, không có C.</td></tr>
+          <tr><td><code>A NOT (B OR C)</code></td><td>Có A, không có B cũng không có C.</td></tr>
+          <tr><td><code>(A OR B) AND (C OR D)</code></td><td>Có ít nhất một từ khóa trong mỗi nhóm.</td></tr>
+          <tr><td><code>A B</code>, <code>A,B</code>, <code>A;B</code>, <code>A|B</code></td><td>Cú pháp cũ: tương đương A AND B.</td></tr>
+        </tbody>
+      </table></div>
+      <p><strong>Thứ tự ưu tiên:</strong> ngoặc → NOT → AND → OR. Có thể lồng nhiều nhóm ngoặc. Cú pháp thiếu từ khóa hoặc thiếu ngoặc sẽ không trả về kết quả.</p>
+      <p><strong>Ví dụ:</strong> <code>(哈利波特 OR 霍格沃茨 OR HP) AND 无CP NOT 系统</code> — tìm truyện Harry Potter, bắt buộc có 无CP và loại trừ 系统.</p>
+    </details>
 
     <!-- Read submit bar -->
     <div class="read-submit-bar" id="cat-read-bar" style="display:none">
@@ -1103,6 +1149,25 @@
         </div>
       </div>
     </div>
+    <details class="boolean-search-help">
+      <summary>Hướng dẫn tìm kiếm nâng cao (AND / OR / NOT)</summary>
+      <p>Tìm trong tên truyện, giới thiệu và tags. Có thể nhập nhiều từ khóa và nhóm ngoặc; không phân biệt chữ hoa/thường.</p>
+      <div class="help-table-wrap"><table>
+        <thead><tr><th>Cú pháp</th><th>Điều kiện hiển thị</th></tr></thead>
+        <tbody>
+          <tr><td><code>A AND B AND C</code></td><td>Có đủ A, B và C.</td></tr>
+          <tr><td><code>A OR B OR C</code></td><td>Có ít nhất một trong A, B, C.</td></tr>
+          <tr><td><code>(A OR B OR C) AND D AND E</code></td><td>Có ít nhất một trong A, B, C và có cả D, E.</td></tr>
+          <tr><td><code>A NOT B</code></td><td>Có A, không có B.</td></tr>
+          <tr><td><code>(A AND B) NOT C</code></td><td>Có A và B, không có C.</td></tr>
+          <tr><td><code>A NOT (B OR C)</code></td><td>Có A, không có B cũng không có C.</td></tr>
+          <tr><td><code>(A OR B) AND (C OR D)</code></td><td>Có ít nhất một từ khóa trong mỗi nhóm.</td></tr>
+          <tr><td><code>A B</code>, <code>A,B</code>, <code>A;B</code>, <code>A|B</code></td><td>Cú pháp cũ: tương đương A AND B.</td></tr>
+        </tbody>
+      </table></div>
+      <p><strong>Thứ tự ưu tiên:</strong> ngoặc → NOT → AND → OR. Có thể lồng nhiều nhóm ngoặc. Cú pháp thiếu từ khóa hoặc thiếu ngoặc sẽ không trả về kết quả.</p>
+      <p><strong>Ví dụ:</strong> <code>(哈利波特 OR 霍格沃茨 OR HP) AND 无CP NOT 系统</code> — tìm truyện Harry Potter, bắt buộc có 无CP và loại trừ 系统.</p>
+    </details>
 
     <!-- Read submit bar -->
     <div class="read-submit-bar" id="rankcat-read-bar" style="display:none">
@@ -1195,6 +1260,25 @@
         <input id="special-search" type="text" placeholder="Tìm tên, ID, tag: A AND B, A OR B, A NOT B…" oninput="filterSpecialBooks()" />
       </div>
     </div>
+    <details class="boolean-search-help">
+      <summary>Hướng dẫn tìm kiếm nâng cao (AND / OR / NOT)</summary>
+      <p>Tìm trong tên truyện, giới thiệu và tags, kể cả book ID. Có thể nhập nhiều từ khóa và nhóm ngoặc; không phân biệt chữ hoa/thường.</p>
+      <div class="help-table-wrap"><table>
+        <thead><tr><th>Cú pháp</th><th>Điều kiện hiển thị</th></tr></thead>
+        <tbody>
+          <tr><td><code>A AND B AND C</code></td><td>Có đủ A, B và C.</td></tr>
+          <tr><td><code>A OR B OR C</code></td><td>Có ít nhất một trong A, B, C.</td></tr>
+          <tr><td><code>(A OR B OR C) AND D AND E</code></td><td>Có ít nhất một trong A, B, C và có cả D, E.</td></tr>
+          <tr><td><code>A NOT B</code></td><td>Có A, không có B.</td></tr>
+          <tr><td><code>(A AND B) NOT C</code></td><td>Có A và B, không có C.</td></tr>
+          <tr><td><code>A NOT (B OR C)</code></td><td>Có A, không có B cũng không có C.</td></tr>
+          <tr><td><code>(A OR B) AND (C OR D)</code></td><td>Có ít nhất một từ khóa trong mỗi nhóm.</td></tr>
+          <tr><td><code>A B</code>, <code>A,B</code>, <code>A;B</code>, <code>A|B</code></td><td>Cú pháp cũ: tương đương A AND B.</td></tr>
+        </tbody>
+      </table></div>
+      <p><strong>Thứ tự ưu tiên:</strong> ngoặc → NOT → AND → OR. Có thể lồng nhiều nhóm ngoặc. Cú pháp thiếu từ khóa hoặc thiếu ngoặc sẽ không trả về kết quả.</p>
+      <p><strong>Ví dụ:</strong> <code>(哈利波特 OR 霍格沃茨 OR HP) AND 无CP NOT 系统</code> — tìm truyện Harry Potter, bắt buộc có 无CP và loại trừ 系统.</p>
+    </details>
     <div class="read-submit-bar" id="special-read-bar" style="display:none">
       <div class="read-submit-info">Đã đánh dấu <strong id="special-marked-count">0</strong> sách đã đọc.</div>
       <button class="btn btn-success btn-sm" onclick="submitRead('special')">✓ Lưu danh sách đã đọc</button>
