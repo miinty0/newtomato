@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-18T08:59:11.600Z",
+  "updated_at": "2026-12-18T09:19:50.597Z",
   "books": {
     "7012223795180080136": {
       "status": "Completed",
@@ -633,9 +633,9 @@
       "checked_at": "2026-11-29T09:40:40.149Z"
     },
     "7412994557165456409": {
-      "status": "Ongoing",
-      "creation_status": 1,
-      "checked_at": "2026-10-23T03:36:01.131Z"
+      "status": "Completed",
+      "creation_status": 0,
+      "checked_at": "2026-12-18T09:12:45.412Z"
     },
     "7414028428438932504": {
       "status": "Completed",
@@ -2463,9 +2463,9 @@
       "checked_at": "2026-10-21T07:18:18.493Z"
     },
     "7533411127380691993": {
-      "status": "Ongoing",
-      "creation_status": 1,
-      "checked_at": "2026-10-23T03:36:52.464Z"
+      "status": "Completed",
+      "creation_status": 0,
+      "checked_at": "2026-12-18T09:13:20.534Z"
     },
     "7533481260195269694": {
       "status": "Completed",
@@ -5897,6 +5897,11 @@
       "creation_status": 0,
       "checked_at": "2026-10-06T13:09:59.689Z"
     },
+    "7592519163747257369": {
+      "status": "Completed",
+      "creation_status": 0,
+      "checked_at": "2026-12-18T09:03:06.404Z"
+    },
     "7592545829651500056": {
       "status": "Completed",
       "creation_status": 0,
@@ -6641,6 +6646,11 @@
       "status": "Completed",
       "creation_status": 0,
       "checked_at": "2026-10-08T05:02:22.126Z"
+    },
+    "7598589128522878014": {
+      "status": "Completed",
+      "creation_status": 0,
+      "checked_at": "2026-12-18T09:12:00.405Z"
     },
     "7598723563461299262": {
       "status": "Completed",
@@ -11601,6 +11611,11 @@
       "status": "Completed",
       "creation_status": 0,
       "checked_at": "2026-10-15T05:02:57.149Z"
+    },
+    "7622108767231937598": {
+      "status": "Completed",
+      "creation_status": 0,
+      "checked_at": "2026-12-18T09:01:41.414Z"
     },
     "7622111073553878040": {
       "status": "Completed",
@@ -21757,6 +21772,11 @@
       "creation_status": 0,
       "checked_at": "2026-10-04T14:07:40.848Z"
     },
+    "7645894814193421337": {
+      "status": "Completed",
+      "creation_status": 0,
+      "checked_at": "2026-12-18T09:10:30.405Z"
+    },
     "7645898440269909054": {
       "status": "Completed",
       "creation_status": 0,
@@ -22938,9 +22958,9 @@
       "checked_at": "2026-10-21T07:26:05.494Z"
     },
     "7647929513237548056": {
-      "status": "Ongoing",
-      "creation_status": 1,
-      "checked_at": "2026-10-23T03:40:08.466Z"
+      "status": "Completed",
+      "creation_status": 0,
+      "checked_at": "2026-12-18T09:12:23.421Z"
     },
     "7647931717331717145": {
       "status": "Completed",
@@ -24052,6 +24072,11 @@
       "creation_status": 0,
       "checked_at": "2026-10-20T09:17:46.782Z"
     },
+    "7650338176296307774": {
+      "status": "Completed",
+      "creation_status": 0,
+      "checked_at": "2026-12-18T09:11:19.408Z"
+    },
     "7650338214485445694": {
       "status": "Completed",
       "creation_status": 0,
@@ -24727,6 +24752,11 @@
       "creation_status": 0,
       "checked_at": "2026-10-23T03:14:58.478Z"
     },
+    "7651810408059128894": {
+      "status": "Completed",
+      "creation_status": 0,
+      "checked_at": "2026-12-18T09:06:37.410Z"
+    },
     "7651820697584405528": {
       "status": "Completed",
       "creation_status": 0,
@@ -25251,6 +25281,11 @@
       "status": "Completed",
       "creation_status": 0,
       "checked_at": "2026-10-20T12:41:17.786Z"
+    },
+    "7653380132089908249": {
+      "status": "Completed",
+      "creation_status": 0,
+      "checked_at": "2026-12-18T09:05:31.405Z"
     },
     "7653394282211970110": {
       "status": "Completed",
@@ -28672,6 +28707,11 @@
       "creation_status": 0,
       "checked_at": "2026-10-08T10:41:04.264Z"
     },
+    "7660914484587809816": {
+      "status": "Completed",
+      "creation_status": 0,
+      "checked_at": "2026-12-18T09:11:45.420Z"
+    },
     "7660915082850749464": {
       "status": "Completed",
       "creation_status": 0,
@@ -30812,6 +30852,11 @@
       "creation_status": 0,
       "checked_at": "2026-10-25T05:35:54.344Z"
     },
+    "7666770675801017406": {
+      "status": "Completed",
+      "creation_status": 0,
+      "checked_at": "2026-12-18T09:02:15.406Z"
+    },
     "7666779781530127385": {
       "status": "Completed",
       "creation_status": 0,
@@ -30977,6 +31022,11 @@
       "creation_status": 0,
       "checked_at": "2026-10-31T14:47:52.976Z"
     },
+    "7667210193578511422": {
+      "status": "Completed",
+      "creation_status": 0,
+      "checked_at": "2026-12-18T09:09:35.416Z"
+    },
     "7667220455299746878": {
       "status": "Completed",
       "creation_status": 0,
@@ -31008,9 +31058,9 @@
       "checked_at": "2026-10-08T05:47:36.939Z"
     },
     "7667414021531765822": {
-      "status": "Ongoing",
-      "creation_status": 1,
-      "checked_at": "2026-10-23T03:40:46.461Z"
+      "status": "Completed",
+      "creation_status": 0,
+      "checked_at": "2026-12-18T09:15:08.400Z"
     },
     "7667423643277724697": {
       "status": "Completed",
@@ -31061,6 +31111,11 @@
       "status": "Completed",
       "creation_status": 0,
       "checked_at": "2026-10-21T08:08:10.504Z"
+    },
+    "7667555799287221310": {
+      "status": "Completed",
+      "creation_status": 0,
+      "checked_at": "2026-12-18T09:07:29.409Z"
     },
     "7667577047962618905": {
       "status": "Completed",
@@ -32972,6 +33027,11 @@
       "creation_status": 0,
       "checked_at": "2026-12-06T06:56:56.657Z"
     },
+    "7672964790377008152": {
+      "status": "Completed",
+      "creation_status": 0,
+      "checked_at": "2026-12-18T09:02:58.420Z"
+    },
     "7673008262039489560": {
       "status": "Completed",
       "creation_status": 0,
@@ -33291,6 +33351,11 @@
       "status": "Completed",
       "creation_status": 0,
       "checked_at": "2026-10-21T07:29:42.504Z"
+    },
+    "7673927132564687896": {
+      "status": "Completed",
+      "creation_status": 0,
+      "checked_at": "2026-12-18T09:10:15.410Z"
     },
     "7673949039808744510": {
       "status": "Completed",
@@ -34551,6 +34616,11 @@
       "status": "Completed",
       "creation_status": 0,
       "checked_at": "2026-10-21T08:06:21.563Z"
+    },
+    "7677894387384208408": {
+      "status": "Completed",
+      "creation_status": 0,
+      "checked_at": "2026-12-18T08:59:51.406Z"
     },
     "7677899527184976920": {
       "status": "Completed",
@@ -38052,6 +38122,11 @@
       "creation_status": 0,
       "checked_at": "2026-12-04T12:03:24.705Z"
     },
+    "7690874371497282584": {
+      "status": "Completed",
+      "creation_status": 0,
+      "checked_at": "2026-12-18T09:02:38.407Z"
+    },
     "7690889784872422462": {
       "status": "Completed",
       "creation_status": 0,
@@ -39102,6 +39177,11 @@
       "creation_status": 0,
       "checked_at": "2026-12-15T11:22:54.501Z"
     },
+    "7695942939687537688": {
+      "status": "Completed",
+      "creation_status": 0,
+      "checked_at": "2026-12-18T08:59:31.376Z"
+    },
     "7695942991407483928": {
       "status": "Completed",
       "creation_status": 0,
@@ -39271,6 +39351,11 @@
       "status": "Completed",
       "creation_status": 0,
       "checked_at": "2026-12-06T07:37:34.900Z"
+    },
+    "7696899388374780953": {
+      "status": "Completed",
+      "creation_status": 0,
+      "checked_at": "2026-12-18T09:01:50.406Z"
     },
     "7696903516819819582": {
       "status": "Completed",
@@ -40026,6 +40111,11 @@
       "status": "Completed",
       "creation_status": 0,
       "checked_at": "2026-12-05T10:01:30.481Z"
+    },
+    "7708632272630467646": {
+      "status": "Completed",
+      "creation_status": 0,
+      "checked_at": "2026-12-18T08:59:24.416Z"
     },
     "7709030505093549081": {
       "status": "Completed",
