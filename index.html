@@ -203,6 +203,8 @@
   .btn-danger { background: var(--accent); color: #fff; }
   .btn-danger:hover { opacity: .88; }
   .btn-danger:disabled { opacity: .45; cursor: not-allowed; }
+  #idscore-start { max-width: 100%; }
+  #idscore-start option { background: var(--surface); color: var(--text); }
   .btn-outline {
     background: var(--surface);
     color: var(--text);
@@ -1293,12 +1295,16 @@
   <div id="tab-idscore" class="tab-panel">
     <div class="section-header"><div>
       <div class="section-title">Score theo ID</div>
-      <div class="section-meta">Dán ID hoặc link Fanqie, ngăn bằng xuống dòng, dấu |, dấu phẩy hoặc khoảng trắng. Lấy score chỉ cho ID chưa có trong bảng (kể cả ID đã ẩn hoặc lưu đã đọc nếu còn trong ô nhập). Thử lại ID lỗi cũng tiếp tục ID chưa quét; dùng Thử qua Bridge khi cần. Tự bỏ ID trùng, vẫn áp dụng cleanup tự động. Chỉ giữ kết quả trong phiên trang này.</div>
+      <div class="section-meta">Dán ID hoặc link Fanqie, ngăn bằng xuống dòng, dấu |, dấu phẩy hoặc khoảng trắng. Lấy score: chọn lấy mọi ID chưa có trong bảng hoặc bỏ ID trong read.json và hàng chờ lưu trước khi quét. Ô nhập không bị thay đổi. Thử lại ID lỗi cũng tiếp tục ID chưa quét; dùng Thử qua Bridge khi cần. Tự bỏ ID trùng, vẫn áp dụng cleanup tự động. Chỉ giữ kết quả trong phiên trang này.</div>
     </div></div>
     <label for="idscore-input">Danh sách ID / link Fanqie</label>
     <textarea id="idscore-input" rows="8" spellcheck="false" placeholder="7569431547728645182 | 7676513996333124632" style="display:block;width:100%;padding:12px;margin:8px 0 12px;border:1px solid var(--border2);border-radius:var(--radius);font:13px monospace;background:var(--surface);color:var(--text);resize:vertical"></textarea>
     <div class="action-row">
-      <button id="idscore-start" class="btn btn-danger" onclick="fqIdScoreStart()">▶ Lấy score</button>
+      <select id="idscore-start" class="btn btn-danger" aria-label="Lấy score: chọn chế độ" onchange="fqIdScoreChooseStart(this)">
+        <option value="" selected disabled>▶ Lấy score</option>
+        <option value="all">Lấy score – tất cả ID</option>
+        <option value="unread">Lấy score – chỉ ID chưa đọc</option>
+      </select>
       <button id="idscore-stop" class="btn btn-outline" onclick="fqIdScoreStop()" disabled>Dừng</button>
       <button id="idscore-retry" class="btn btn-outline" onclick="fqIdScoreStart(true)" disabled>↻ Thử lại ID lỗi</button>
       <button id="idscore-bridge" class="btn btn-outline" onclick="fqIdScoreStart(true, true)" disabled>Thử qua Bridge</button>
@@ -5138,7 +5144,7 @@ loadConfig();
 </script>
 <script src="ranking-utils.js?v=20261023-bulk"></script>
 <script src="ranking-tab.js?v=20261215-dual-view"></script>
-<script src="id-score-tab.js?v=20-flex8"></script>
+<script src="id-score-tab.js?v=21-readmode"></script>
 <script src="read-removal.js"></script>
 </body>
 </html>

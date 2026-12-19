@@ -3,7 +3,7 @@
 const FQ_ID_SCORE_WORKERS = 8;
 const fqIdScoreYearFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Shanghai', year: 'numeric' });
 const fqIdScoreYear = time => fmtTime(time, fqIdScoreYearFormat);
-const fqIdScoreState = { rows: [], running: false, stopped: false, page: 1, timer: null, note: '', phase: '', yearsRunning: false, cleanupPolicy: null, stopSignal: null };
+const fqIdScoreState = { rows: [], running: false, stopped: false, page: 1, timer: null, note: '', phase: '', yearsRunning: false, cleanupPolicy: null, stopSignal: null, unreadOnly: false };
 const fqIdScoreEl = id => document.getElementById('idscore-' + id);
 
 function fqIdScoreParse(text) {
@@ -11,6 +11,26 @@ function fqIdScoreParse(text) {
   const valid = matches.filter(id => /^\d{15,22}$/.test(id));
   const ids = [...new Set(valid)]; // Keep IDs as strings: they exceed JS safe integers.
   return { ids, duplicates: valid.length - ids.length };
+}
+
+// Do not fall back to a stale read list in unread-only mode.
+async function fqIdScoreLoadReadIds() {
+  try {
+    const list = await ghRaw('data/read.json');
+    if (!Array.isArray(list) || list.some(id =>
+      (typeof id !== 'string' && !Number.isSafeInteger(id)) || !/^\d{15,22}$/.test(String(id)))) {
+      throw new Error('Danh sách ID không hợp lệ.');
+    }
+    return new Set([...list.map(String), ...automaticReadQueue, ...automaticReadInFlight]);
+  } catch (error) {
+    throw new Error('Không tải được read.json: ' + error.message + '. Chưa bắt đầu quét.');
+  }
+}
+
+function fqIdScoreChooseStart(select) {
+  const mode = select.value;
+  select.value = '';
+  if (mode === 'all' || mode === 'unread') return fqIdScoreStart(false, false, mode === 'unread');
 }
 
 async function fqIdScoreLoadCleanupPolicy() {
@@ -449,30 +469,33 @@ function fqIdScoreClear() {
   fqIdScoreState.rows = [];
   fqIdScoreState.stopped = false;
   fqIdScoreState.note = '';
+  fqIdScoreState.unreadOnly = false;
   fqIdScoreRender();
 }
 
-async function fqIdScoreStart(retry = false, useBridge = false) {
+async function fqIdScoreStart(retry = false, useBridge = false, unreadOnly = false) {
   const state = fqIdScoreState;
   if (state.running || state.yearsRunning) return;
   const parsed = retry ? null : fqIdScoreParse(fqIdScoreEl('input').value);
+  const filterRead = retry ? state.unreadOnly : unreadOnly;
   if (parsed && !parsed.ids.length) { toast('Không tìm thấy ID Fanqie hợp lệ.', 'err'); return; }
   // Lock before async preflight; Stop also works during cleanup loading.
   state.running = true;
   fqIdScoreResetStop();
   state.phase = 'preparing';
   fqIdScoreRender();
-  let policy;
+  let policy, readIds;
   try {
-    [, policy] = await Promise.all([
+    [, policy, readIds] = await Promise.all([
       ensureCleanupKeywords(true),
       fqIdScoreLoadCleanupPolicy().catch(error => {
         console.warn('[Score theo ID] Lỗi tải cấu hình cleanup', error);
         return null;
       }),
+      filterRead ? fqIdScoreLoadReadIds() : Promise.resolve(null),
     ]);
   } catch (error) {
-    toast('Không tải được từ khóa cleanup: ' + error.message, 'err');
+    toast('Không thể chuẩn bị lượt quét: ' + error.message, 'err');
     return;
   } finally {
     state.running = false;
@@ -480,15 +503,26 @@ async function fqIdScoreStart(retry = false, useBridge = false) {
     fqIdScoreRender();
   }
   if (state.stopped) return;
+  const candidates = parsed ? parsed.ids.filter(id => !readIds?.has(id)) : null;
   const fetchScore = window.fqShareApiFetchShareInfo;
-  if (!useBridge && typeof fetchScore !== 'function') { toast('Cập nhật công cụ Fanqie score lên 1.5.1 rồi tải lại trang để lấy trực tiếp Share API.', 'err'); return; }
+  if (!useBridge && (retry || candidates.length) && typeof fetchScore !== 'function') { toast('Cập nhật công cụ Fanqie score lên 1.5.1 rồi tải lại trang để lấy trực tiếp Share API.', 'err'); return; }
   state.cleanupPolicy = policy;
-  if (retry) return fqIdScoreRetryMissing(useBridge);
+  state.unreadOnly = filterRead;
+  if (retry) {
+    // Retry in the same mode, including a fresh read-list check.
+    if (readIds) {
+      const before = state.rows.length;
+      state.rows = state.rows.filter(row => !readIds.has(row.id));
+      const excluded = before - state.rows.length;
+      if (excluded) state.note += ` Bỏ thêm ${excluded} ID đã đọc khi thử lại.`;
+    }
+    return fqIdScoreRetryMissing(useBridge);
+  }
   // Preserve rows still visible anywhere in the result table (all pages).
   // Hidden rows in the input are deliberately fresh candidates again.
   const visible = new Map(fqIdScoreSorted().map(row => [row.id, row]));
   const queue = [];
-  state.rows = parsed.ids.map((id, order) => {
+  state.rows = candidates.map((id, order) => {
     const existing = visible.get(id);
     if (existing) {
       existing.order = order;
@@ -498,7 +532,7 @@ async function fqIdScoreStart(retry = false, useBridge = false) {
     queue.push(row);
     return row;
   });
-  state.note = [parsed.duplicates ? `Đã bỏ ${parsed.duplicates} ID trùng.` : '', `Giữ ${state.rows.length - queue.length} ID đã có trong bảng · Lấy ${queue.length} ID chưa có.`].filter(Boolean).join(' ');
+  state.note = [filterRead ? `Chỉ ID chưa đọc: đã bỏ ${parsed.ids.length - candidates.length} ID trong read.json hoặc đang chờ lưu.` : 'Tất cả ID.', parsed.duplicates ? `Đã bỏ ${parsed.duplicates} ID trùng.` : '', `Giữ ${state.rows.length - queue.length} ID đã có trong bảng · Lấy ${queue.length} ID chưa có.`].filter(Boolean).join(' ');
   state.page = 1;
   if (!queue.length) {
     fqIdScoreRender();
