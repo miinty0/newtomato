@@ -1,5 +1,6 @@
 'use strict';
 
+const FQ_ID_SCORE_WORKERS = 8;
 const fqIdScoreYearFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Shanghai', year: 'numeric' });
 const fqIdScoreYear = time => fmtTime(time, fqIdScoreYearFormat);
 const fqIdScoreState = { rows: [], running: false, stopped: false, page: 1, timer: null, note: '', phase: '', yearsRunning: false, cleanupPolicy: null, stopSignal: null };
@@ -101,12 +102,12 @@ function fqIdScoreResetStop() {
   signal.promise = new Promise(resolve => { signal.resolve = resolve; });
   state.stopSignal = signal;
 }
-function fqIdScoreRequest(work) {
+function fqIdScoreRequest(work, kind = 'id-score') {
   const signal = fqIdScoreState.stopSignal;
   const request = dualScoreRequest(() => {
     if (signal?.cancelled) throw fqIdScoreStoppedRequest;
     return work();
-  });
+  }, kind);
   return signal ? Promise.race([
     request,
     signal.promise.then(() => { throw fqIdScoreStoppedRequest; })
@@ -176,7 +177,6 @@ async function fqIdScoreRetryMissing(useBridge = false) {
   fqIdScoreRender();
   const direct = window.fqShareApiFetchShareInfo;
   const bridge = window.fqShareApiFetchBridgeMeta;
-  const page = window.fqShareApiFetchBookPage || window.fqShareApiFetchChapterTimes;
   const fallback = [];
   if (useBridge && typeof bridge !== 'function') {
     state.running = false;
@@ -190,7 +190,7 @@ async function fqIdScoreRetryMissing(useBridge = false) {
   const update = async (row, fetcher, options) => {
     if (typeof fetcher !== 'function') return { attempted: false, na: false };
     try {
-      const response = await fqIdScoreRequest(() => fetcher(row.id, options));
+      const response = await fqIdScoreRequest(() => fetcher(row.id, options), fetcher === bridge ? '' : 'id-score');
       fqIdScoreMergeMeta(row, response);
       if ([0, 1, 2].includes(response?.gender)) row.categoryGender = response.gender;
       if (Array.isArray(response?.tags) && response.tags.length) row.fullTags = [...new Set([...(row.fullTags || []), ...response.tags])];
@@ -242,7 +242,7 @@ async function fqIdScoreRetryMissing(useBridge = false) {
         fqIdScoreScheduleRender();
       }
     };
-    await Promise.all(Array.from({ length: Math.min(5, rows.length) }, retryWorker));
+    await Promise.all(Array.from({ length: Math.min(FQ_ID_SCORE_WORKERS, rows.length) }, retryWorker));
     state.phase = useBridge ? 'bridge' : '';
     for (const { row, result } of fallback) {
       if (state.stopped) break;
@@ -257,31 +257,8 @@ async function fqIdScoreRetryMissing(useBridge = false) {
       fqIdScoreScheduleRender();
     }
     state.phase = '';
-    state.yearsRunning = !useBridge;
-    for (const row of useBridge ? [] : rows) {
-      if (state.stopped) break;
-      if (!eligible(row) || typeof page !== 'function') continue;
-      if (row.chapterYearsChecked && !fqIdScoreMissingFields(row).some(f => ['gender', 'full tag', 'Y-Y'].includes(f))) continue;
-      row.chapterYearsLoading = true;
-      try {
-        const d = await fqIdScoreRequest(() => page(row.id));
-        if (Array.isArray(d?.tags) && d.tags.length) row.fullTags = [...new Set([...(row.fullTags || []), ...d.tags])];
-        if ([0, 1, 2].includes(d?.gender)) row.categoryGender = d.gender;
-        row.fanqieFirstYear = fqIdScoreYear(d?.first_chapter_time) || row.fanqieFirstYear;
-        row.fanqieLastYear = fqIdScoreYear(d?.last_chapter_time) || row.fanqieLastYear;
-        const first = Number(d?.first_chapter_time);
-        if (row.fanqieFirstYear && first > 0) row.firstChapterTime = first >= 1e12 ? Math.floor(first / 1000) : first;
-        row.firstChapterYear = row.fanqieFirstYear || row.firstChapterYear;
-        row.lastChapterYear = row.fanqieLastYear || row.lastChapterYear;
-      } catch (error) {
-        if (error !== fqIdScoreStoppedRequest) console.warn('[Score theo ID] Retry trang truyện', row.id, error);
-      } finally {
-        if (!state.stopped) row.chapterYearsChecked = true;
-        row.chapterYearsLoading = false;
-      }
-      fqIdScoreCleanupHidden(row);
-      fqIdScoreScheduleRender();
-    }
+    // Retry WEB through the same flexible pool as the initial pass.
+    if (!useBridge && !state.stopped) await fqIdScoreLoadYears(new Map(), rows);
   } finally {
     state.running = false;
     state.yearsRunning = false;
@@ -315,7 +292,7 @@ async function fqIdScoreLoadYears(scoreReady = new Map(), candidates = fqIdScore
       if (state.stopped || row.manuallyHidden || fqIdScoreCleanupHidden(row) || !needsPage(row)) continue;
       row.chapterYearsLoading = true;
       try {
-        const details = await fqIdScoreRequest(() => fetchDetails(row.id));
+        const details = await fqIdScoreRequest(() => fetchDetails(row.id), 'id-web');
         if (Array.isArray(details?.tags) && details.tags.length) row.fullTags = [...new Set([...(row.fullTags || []), ...details.tags])];
         if ([0, 1, 2].includes(details?.gender)) row.categoryGender = details.gender;
         row.fanqieLastYear = fqIdScoreYear(details?.last_chapter_time) || row.fanqieLastYear;
@@ -336,7 +313,7 @@ async function fqIdScoreLoadYears(scoreReady = new Map(), candidates = fqIdScore
     }
   };
   try {
-    await Promise.all(Array.from({ length: Math.min(3, rows.length) }, worker));
+    await Promise.all(Array.from({ length: Math.min(FQ_ID_SCORE_WORKERS, rows.length) }, worker));
   } finally {
     state.yearsRunning = false;
     fqIdScoreScheduleRender();
@@ -596,7 +573,7 @@ async function fqIdScoreStart(retry = false, useBridge = false) {
   };
   // Initial scan uses Share API and WEB source only; APP relay is manual.
   try {
-    await Promise.all([fqIdScoreLoadYears(scoreReady, queue.filter(row => !row.manuallyHidden && !fqIdScoreCleanupHidden(row))), Promise.all(Array.from({ length: Math.min(5, queue.length) }, worker)).finally(() => {
+    await Promise.all([fqIdScoreLoadYears(scoreReady, queue.filter(row => !row.manuallyHidden && !fqIdScoreCleanupHidden(row))), Promise.all(Array.from({ length: Math.min(FQ_ID_SCORE_WORKERS, queue.length) }, worker)).finally(() => {
       for (const gate of scoreReady.values()) gate.resolve();
     })]);
   } finally {

@@ -1376,18 +1376,35 @@ function dualClaimOrdinary(tab, explicit = false) {
   dualOrdinaryTab = tab;
   return true;
 }
-// Shared FIFO cap for score/metadata calls from both lanes.
+// Shared cap for score/metadata calls from both lanes. Ordinary jobs keep
+// FIFO order; only adjacent ID-score jobs may be reordered for score priority.
 let dualScoreInFlight = 0;
 const dualScoreQueue = [];
-function dualScoreRequest(work) {
+let dualIdScoreBurst = 0;
+function dualScoreRequest(work, kind = '') {
   return new Promise((resolve, reject) => {
-    dualScoreQueue.push({work, resolve, reject});
+    dualScoreQueue.push({work, resolve, reject, kind});
     dualDrainScoreQueue();
   });
 }
+function dualTakeScoreJob() {
+  let index = 0;
+  if (dualScoreQueue[0]?.kind) {
+    // Prefer scores, but give WEB a turn after three score dispatches if
+    // both are waiting. Never jump across an ordinary-tab or Bridge job.
+    const preferred = dualIdScoreBurst >= 3 ? 'id-web' : 'id-score';
+    for (let i = 0; i < dualScoreQueue.length && dualScoreQueue[i].kind; i++) {
+      if (dualScoreQueue[i].kind === preferred) { index = i; break; }
+    }
+  }
+  const job = dualScoreQueue.splice(index, 1)[0];
+  if (job.kind === 'id-score') dualIdScoreBurst = Math.min(3, dualIdScoreBurst + 1);
+  else if (job.kind === 'id-web') dualIdScoreBurst = 0;
+  return job;
+}
 function dualDrainScoreQueue() {
   while (dualScoreInFlight < 8 && dualScoreQueue.length) {
-    const job = dualScoreQueue.shift();
+    const job = dualTakeScoreJob();
     dualScoreInFlight++;
     Promise.resolve().then(job.work).then(job.resolve, job.reject).finally(() => {
       dualScoreInFlight--;
@@ -5121,7 +5138,7 @@ loadConfig();
 </script>
 <script src="ranking-utils.js?v=20261023-bulk"></script>
 <script src="ranking-tab.js?v=20261215-dual-view"></script>
-<script src="id-score-tab.js?v=19-resume"></script>
+<script src="id-score-tab.js?v=20-flex8"></script>
 <script src="read-removal.js"></script>
 </body>
 </html>

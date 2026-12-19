@@ -102,3 +102,86 @@ test('Incremental start does not rerun displayed failed IDs; retry does', async(
   await h.ctx.fqIdScoreStart(true);
   assert.deepEqual(calls,[ids[0]]);
 });
+test('initial scan starts eight Share calls; WEB can also fill eight shared slots', async () => {
+  const input = Array.from({length: 24}, (_, i) => '7569431547728645' + String(i).padStart(3,'0'));
+  let releaseShare, releaseWeb;
+  const shareGate = new Promise(resolve => {releaseShare=resolve;});
+  const webGate = new Promise(resolve => {releaseWeb=resolve;});
+  let share=0, web=0, total=0, shareMax=0, webMax=0, max=0;
+  const tracked = async (type, gate, response) => {
+    total++;
+    max=Math.max(max,total);
+    if(type==='share') shareMax=Math.max(shareMax,++share);
+    else webMax=Math.max(webMax,++web);
+    try { await gate; return response; } finally {
+      total--;
+      if(type==='share') share--; else web--;
+    }
+  };
+  const h=harness(async()=>tracked('share',shareGate,full),input);
+  h.ctx.window.fqShareApiFetchBookPage=async()=>tracked('web',webGate,{
+    tags:['Tag'],gender:0,first_chapter_time:1767225600,last_chapter_time:1785542400});
+  const run=h.ctx.fqIdScoreStart();
+  await tick();
+  assert.equal(share,8);
+  // Keep WEB open long enough to prove it can borrow all slots once Share ends.
+  releaseShare();
+  await tick();
+  // Resolve individual WEB calls as a group after verifying the live global cap.
+  assert.equal(max,8);
+  assert.ok(web>0);
+  releaseWeb();
+  await run;
+  assert.equal(shareMax,8);
+  assert.equal(webMax,8);
+  assert.equal(max,8);
+  assert.ok(h.rows().every(r=>r.status==='done' && r.chapterYearsChecked));
+});
+test('retry WEB uses eight slots instead of serial requests',async()=>{
+  const partial={...full,book_info:{...full.book_info,category_v2:[]}};
+  const h=harness(async()=>partial,ids);
+  h.ctx.window.fqShareApiFetchBookPage=async()=>({});
+  await h.ctx.fqIdScoreStart();
+  let release;
+  const gate=new Promise(resolve=>{release=resolve;});
+  let inFlight=0,max=0,calls=0;
+  h.ctx.window.fqShareApiFetchBookPage=async()=>{
+    calls++;max=Math.max(max,++inFlight);
+    try{await gate;return {tags:['Tag'],gender:0};}finally{inFlight--;}
+  };
+  const run=h.ctx.fqIdScoreStart(true);
+  await tick();
+  assert.equal(inFlight,8);
+  release();
+  await run;
+  assert.equal(max,8);
+  assert.equal(calls,ids.length);
+  assert.ok(h.rows().every(row=>row.categoryGender===0 && row.fullTags.includes('Tag')));
+});
+test('shared scheduler prioritizes scores, serves WEB, respects ordinary-tab FIFO and never exceeds eight',async()=>{
+  const h=harness(async()=>full,[]);
+  let active=0,max=0;
+  const dispatched=[];
+  const releases=[];
+  const job=(label,kind)=>{
+    h.ctx.dualScoreRequest(()=>new Promise(resolve=>{
+      active++;max=Math.max(max,active);dispatched.push(label);
+      releases.push(()=>{active--;resolve();});
+    }),kind);
+  };
+  for(let i=0;i<8;i++)job('ordinary-init-'+i,'');
+  await tick();
+  job('web-1','id-web');
+  job('score-1','id-score');
+  job('score-2','id-score');
+  job('score-3','id-score');
+  job('score-4','id-score');
+  job('ordinary-next','');
+  job('score-after-ordinary','id-score');
+  await tick();
+  assert.equal(active,8);
+  for(let i=0;i<7;i++){releases.shift()();await tick();}
+  assert.deepEqual(dispatched.slice(8),['score-1','score-2','score-3','web-1','score-4','ordinary-next','score-after-ordinary']);
+  while(releases.length){releases.shift()();await tick();}
+  assert.equal(max,8);
+});
