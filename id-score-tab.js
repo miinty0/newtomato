@@ -2,7 +2,7 @@
 
 const fqIdScoreYearFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Shanghai', year: 'numeric' });
 const fqIdScoreYear = time => fmtTime(time, fqIdScoreYearFormat);
-const fqIdScoreState = { rows: [], running: false, stopped: false, page: 1, timer: null, note: '', phase: '', yearsRunning: false, cleanupPolicy: null };
+const fqIdScoreState = { rows: [], running: false, stopped: false, page: 1, timer: null, note: '', phase: '', yearsRunning: false, cleanupPolicy: null, stopSignal: null };
 const fqIdScoreEl = id => document.getElementById('idscore-' + id);
 
 function fqIdScoreParse(text) {
@@ -91,6 +91,28 @@ function fqIdScoreMissingFields(row) {
   ].filter(Boolean);
 }
 
+// A stopped run must release its UI/workers even if a Share/WEB call is
+// still pending. The shared queue keeps counting actual in-flight calls.
+const fqIdScoreStoppedRequest = new Error('Đã dừng trước khi hoàn tất yêu cầu.');
+function fqIdScoreResetStop() {
+  const state = fqIdScoreState;
+  state.stopped = false;
+  const signal = { cancelled: false };
+  signal.promise = new Promise(resolve => { signal.resolve = resolve; });
+  state.stopSignal = signal;
+}
+function fqIdScoreRequest(work) {
+  const signal = fqIdScoreState.stopSignal;
+  const request = dualScoreRequest(() => {
+    if (signal?.cancelled) throw fqIdScoreStoppedRequest;
+    return work();
+  });
+  return signal ? Promise.race([
+    request,
+    signal.promise.then(() => { throw fqIdScoreStoppedRequest; })
+  ]) : request;
+}
+
 function fqIdScoreNeedsRetry(row) {
   if (row.status === 'done' && row.score === null && row.scoreUnavailableBoth) return false;
   return row.status !== 'done' || row.score == null || fqIdScoreMissingFields(row).length > 0;
@@ -149,7 +171,7 @@ async function fqIdScoreRetryMissing(useBridge = false) {
   const rows = fqIdScoreSorted().filter(fqIdScoreNeedsRetry);
   if (!rows.length) return fqIdScoreRender();
   state.running = true;
-  state.stopped = false;
+  fqIdScoreResetStop();
   state.phase = useBridge ? 'bridge' : 'initial';
   fqIdScoreRender();
   const direct = window.fqShareApiFetchShareInfo;
@@ -168,7 +190,7 @@ async function fqIdScoreRetryMissing(useBridge = false) {
   const update = async (row, fetcher, options) => {
     if (typeof fetcher !== 'function') return { attempted: false, na: false };
     try {
-      const response = await dualScoreRequest(() => fetcher(row.id, options));
+      const response = await fqIdScoreRequest(() => fetcher(row.id, options));
       fqIdScoreMergeMeta(row, response);
       if ([0, 1, 2].includes(response?.gender)) row.categoryGender = response.gender;
       if (Array.isArray(response?.tags) && response.tags.length) row.fullTags = [...new Set([...(row.fullTags || []), ...response.tags])];
@@ -183,34 +205,50 @@ async function fqIdScoreRetryMissing(useBridge = false) {
       }
       return { attempted: true, na: /^N\/?A$/i.test(value) };
     } catch (error) {
-      console.warn('[Score theo ID] Retry', row.id, error);
-      return { attempted: true, na: false };
+      if (error !== fqIdScoreStoppedRequest) console.warn('[Score theo ID] Retry', row.id, error);
+      return { attempted: error !== fqIdScoreStoppedRequest, na: false, error };
     }
   };
   try {
-    for (const row of rows) {
-      if (state.stopped) break;
-      if (!eligible(row)) continue;
-      const needsMeta = fqIdScoreMissingFields(row).some(f => !['gender', 'full tag'].includes(f));
-      if (useBridge) {
-        fallback.push({ row, result: { na: row.shareScoreNA === true } });
-      } else {
-        const result = (!hasScore(row) || needsMeta) ? await update(row, direct) : { attempted: false, na: false };
-        if (result.attempted) row.shareScoreNA = result.na;
-        if (!hasScore(row) && result.na) {
-          row.status = 'done';
-          row.display = 'N/A';
-          row.error = '';
+    let next = 0;
+    const retryWorker = async () => {
+      while (!state.stopped && next < rows.length) {
+        const row = rows[next++];
+        if (!eligible(row)) continue;
+        const needsMeta = fqIdScoreMissingFields(row).some(f => !['gender', 'full tag'].includes(f));
+        if (useBridge) {
+          fallback.push({ row, result: { na: row.shareScoreNA === true } });
+        } else {
+          const previousStatus = row.status;
+          if (!hasScore(row)) {
+            row.status = 'loading';
+            fqIdScoreScheduleRender();
+          }
+          const result = (!hasScore(row) || needsMeta) ? await update(row, direct) : { attempted: false, na: false };
+          if (result.attempted) row.shareScoreNA = result.na;
+          if (!hasScore(row)) {
+            if (result.error === fqIdScoreStoppedRequest) {
+              row.status = previousStatus;
+            } else if (result.na) {
+              row.status = 'done';
+              row.display = 'N/A';
+              row.error = '';
+            } else {
+              row.status = 'error';
+              row.error = String(result.error?.message || 'Chưa lấy được score; có thể thử lại.');
+            }
+          }
         }
+        fqIdScoreScheduleRender();
       }
-      fqIdScoreScheduleRender();
-    }
+    };
+    await Promise.all(Array.from({ length: Math.min(5, rows.length) }, retryWorker));
     state.phase = useBridge ? 'bridge' : '';
     for (const { row, result } of fallback) {
       if (state.stopped) break;
       if (!eligible(row)) continue;
       const second = await update(row, bridge, { knownScore: hasScore(row) ? row.score : null });
-      if (!hasScore(row)) {
+      if (!hasScore(row) && second.error !== fqIdScoreStoppedRequest) {
         row.scoreUnavailableBoth = result.na && second.attempted && second.na;
         row.status = row.scoreUnavailableBoth ? 'done' : 'error';
         row.display = row.scoreUnavailableBoth ? 'N/A' : row.display;
@@ -226,7 +264,7 @@ async function fqIdScoreRetryMissing(useBridge = false) {
       if (row.chapterYearsChecked && !fqIdScoreMissingFields(row).some(f => ['gender', 'full tag', 'Y-Y'].includes(f))) continue;
       row.chapterYearsLoading = true;
       try {
-        const d = await dualScoreRequest(() => page(row.id));
+        const d = await fqIdScoreRequest(() => page(row.id));
         if (Array.isArray(d?.tags) && d.tags.length) row.fullTags = [...new Set([...(row.fullTags || []), ...d.tags])];
         if ([0, 1, 2].includes(d?.gender)) row.categoryGender = d.gender;
         row.fanqieFirstYear = fqIdScoreYear(d?.first_chapter_time) || row.fanqieFirstYear;
@@ -236,9 +274,9 @@ async function fqIdScoreRetryMissing(useBridge = false) {
         row.firstChapterYear = row.fanqieFirstYear || row.firstChapterYear;
         row.lastChapterYear = row.fanqieLastYear || row.lastChapterYear;
       } catch (error) {
-        console.warn('[Score theo ID] Retry trang truyện', row.id, error);
+        if (error !== fqIdScoreStoppedRequest) console.warn('[Score theo ID] Retry trang truyện', row.id, error);
       } finally {
-        row.chapterYearsChecked = true;
+        if (!state.stopped) row.chapterYearsChecked = true;
         row.chapterYearsLoading = false;
       }
       fqIdScoreCleanupHidden(row);
@@ -258,13 +296,13 @@ function fqIdScoreNeedsYears(row) {
   return !fqIdScoreMetadataMissing(row) && (row.status === 'done' || row.status === 'error') && fqIdScoreChapterYears(row).some(year => !year);
 }
 
-async function fqIdScoreLoadYears(scoreReady = new Map()) {
+async function fqIdScoreLoadYears(scoreReady = new Map(), candidates = fqIdScoreSorted()) {
   const state = fqIdScoreState;
   const fetchPage = window.fqShareApiFetchBookPage;
   const fetchDetails = fetchPage || window.fqShareApiFetchChapterTimes;
   if (typeof fetchDetails !== 'function') return;
   const needsPage = row => !row.chapterYearsChecked || fqIdScoreMissingFields(row).some(f => ['gender', 'full tag', 'Y-Y'].includes(f));
-  const rows = fqIdScoreSorted().filter(needsPage);
+  const rows = candidates.filter(needsPage);
   if (!rows.length) return;
 
   state.yearsRunning = true;
@@ -277,7 +315,7 @@ async function fqIdScoreLoadYears(scoreReady = new Map()) {
       if (state.stopped || row.manuallyHidden || fqIdScoreCleanupHidden(row) || !needsPage(row)) continue;
       row.chapterYearsLoading = true;
       try {
-        const details = await dualScoreRequest(() => fetchDetails(row.id));
+        const details = await fqIdScoreRequest(() => fetchDetails(row.id));
         if (Array.isArray(details?.tags) && details.tags.length) row.fullTags = [...new Set([...(row.fullTags || []), ...details.tags])];
         if ([0, 1, 2].includes(details?.gender)) row.categoryGender = details.gender;
         row.fanqieLastYear = fqIdScoreYear(details?.last_chapter_time) || row.fanqieLastYear;
@@ -289,9 +327,9 @@ async function fqIdScoreLoadYears(scoreReady = new Map()) {
         row.lastChapterYear = row.fanqieLastYear || row.lastChapterYear;
         row.firstChapterYear = row.fanqieFirstYear || row.firstChapterYear;
       } catch (error) {
-        console.warn('[Score theo ID] Lỗi tải trang truyện Fanqie', row.id, error);
+        if (error !== fqIdScoreStoppedRequest) console.warn('[Score theo ID] Lỗi tải trang truyện Fanqie', row.id, error);
       }
-      row.chapterYearsChecked = true;
+      if (!state.stopped) row.chapterYearsChecked = true;
       row.chapterYearsLoading = false;
       fqIdScoreCleanupHidden(row);
       fqIdScoreScheduleRender();
@@ -345,6 +383,7 @@ function fqIdScoreRender() {
   const sorted = fqIdScoreSorted();
   const done = sorted.filter(row => row.status === 'done').length;
   const errors = sorted.filter(row => row.status === 'error').length;
+  const pending = sorted.filter(row => row.status === 'pending' || row.status === 'loading' || row.status === 'deferred').length;
   const numeric = sorted.filter(row => row.status === 'done' && row.score !== null).length;
   const missingYears = sorted.filter(fqIdScoreNeedsYears).length;
   const retryCount = sorted.filter(fqIdScoreNeedsRetry).length;
@@ -357,14 +396,14 @@ function fqIdScoreRender() {
     ? 'Cập nhật Fanqie Share API Score Bridge lên 1.6.3 để lấy đủ tag và gender.'
     : '';
   const progress = [
-    state.phase === 'bridge' ? 'Đang lấy score và metadata qua Fanqie Bridge' : state.phase ? 'Đang lấy score' : '',
+    state.phase === 'preparing' ? 'Đang chuẩn bị quét' : state.phase === 'bridge' ? 'Đang lấy score và metadata qua Fanqie Bridge' : state.phase ? 'Đang lấy score' : '',
     state.yearsRunning ? (window.fqShareApiFetchBookPage ? 'Đang đọc WEB: năm chương, tag và gender' : 'Đang lấy năm chương') : '',
   ].filter(Boolean).join(' · ');
   const policyNote = state.rows.length && !state.cleanupPolicy ? 'Chưa tải được cấu hình cleanup theo năm.' : '';
   const statusText = state.running
-    ? state.stopped ? 'Đang dừng, chờ yêu cầu đang gửi…' : progress || 'Đang xử lý…'
+    ? state.stopped ? 'Đang dừng…' : progress || 'Đang xử lý…'
     : state.stopped ? 'Đã dừng.' : 'Sẵn sàng.';
-  fqIdScoreEl('info').textContent = `${statusText} ${done}/${sorted.length} ID xong · ${numeric} có điểm · ${done - numeric} N/A · ${errors} lỗi. ${retryCount ? `${retryCount} ID cần thử lại.` : ''} ${state.note} ${yearNote} ${tagNote} ${policyNote}`.trim();
+  fqIdScoreEl('info').textContent = `${statusText} ${done}/${sorted.length} ID xong · ${numeric} có điểm · ${done - numeric} N/A · ${errors} lỗi · ${pending} chưa xong. ${retryCount ? `${retryCount} ID cần thử lại.` : ''} ${state.note} ${yearNote} ${tagNote} ${policyNote}`.trim();
   fqIdScoreEl('start').disabled = state.running;
   fqIdScoreEl('input').disabled = state.running;
   fqIdScoreEl('clear').disabled = state.running;
@@ -419,7 +458,15 @@ function fqIdScoreHide(id) {
 }
 
 function fqIdScorePage(delta) { fqIdScoreState.page += delta; fqIdScoreRender(); }
-function fqIdScoreStop() { fqIdScoreState.stopped = true; fqIdScoreRender(); }
+function fqIdScoreStop() {
+  const state = fqIdScoreState;
+  state.stopped = true;
+  if (state.stopSignal) {
+    state.stopSignal.cancelled = true;
+    state.stopSignal.resolve();
+  }
+  fqIdScoreRender();
+}
 function fqIdScoreClear() {
   if (fqIdScoreState.running) return;
   fqIdScoreState.rows = [];
@@ -431,6 +478,13 @@ function fqIdScoreClear() {
 async function fqIdScoreStart(retry = false, useBridge = false) {
   const state = fqIdScoreState;
   if (state.running || state.yearsRunning) return;
+  const parsed = retry ? null : fqIdScoreParse(fqIdScoreEl('input').value);
+  if (parsed && !parsed.ids.length) { toast('Không tìm thấy ID Fanqie hợp lệ.', 'err'); return; }
+  // Lock before async preflight; Stop also works during cleanup loading.
+  state.running = true;
+  fqIdScoreResetStop();
+  state.phase = 'preparing';
+  fqIdScoreRender();
   let policy;
   try {
     [, policy] = await Promise.all([
@@ -443,26 +497,37 @@ async function fqIdScoreStart(retry = false, useBridge = false) {
   } catch (error) {
     toast('Không tải được từ khóa cleanup: ' + error.message, 'err');
     return;
+  } finally {
+    state.running = false;
+    state.phase = '';
+    fqIdScoreRender();
   }
-  if (state.running) return;
+  if (state.stopped) return;
   const fetchScore = window.fqShareApiFetchShareInfo;
-  if (typeof fetchScore !== 'function') { toast('Cập nhật công cụ Fanqie score lên 1.5.1 rồi tải lại trang để lấy trực tiếp Share API.', 'err'); return; }
-  if (!retry) {
-    const parsed = fqIdScoreParse(fqIdScoreEl('input').value);
-    if (!parsed.ids.length) { toast('Không tìm thấy ID Fanqie hợp lệ.', 'err'); return; }
-    state.rows = parsed.ids.map((id, order) => ({ id, order, score: null, status: 'pending', error: '' }));
-    state.note = parsed.duplicates ? `Đã bỏ ${parsed.duplicates} ID trùng.` : '';
-    state.page = 1;
-  }
+  if (!useBridge && typeof fetchScore !== 'function') { toast('Cập nhật công cụ Fanqie score lên 1.5.1 rồi tải lại trang để lấy trực tiếp Share API.', 'err'); return; }
   state.cleanupPolicy = policy;
   if (retry) return fqIdScoreRetryMissing(useBridge);
-  const queue = fqIdScoreSorted().filter(row => row.status !== 'done');
-  if (!queue.length && !fqIdScoreSorted().some(fqIdScoreNeedsYears)) {
+  // Preserve rows still visible anywhere in the result table (all pages).
+  // Hidden rows in the input are deliberately fresh candidates again.
+  const visible = new Map(fqIdScoreSorted().map(row => [row.id, row]));
+  const queue = [];
+  state.rows = parsed.ids.map((id, order) => {
+    const existing = visible.get(id);
+    if (existing) {
+      existing.order = order;
+      return existing;
+    }
+    const row = { id, order, score: null, status: 'pending', error: '' };
+    queue.push(row);
+    return row;
+  });
+  state.note = [parsed.duplicates ? `Đã bỏ ${parsed.duplicates} ID trùng.` : '', `Giữ ${state.rows.length - queue.length} ID đã có trong bảng · Lấy ${queue.length} ID chưa có.`].filter(Boolean).join(' ');
+  state.page = 1;
+  if (!queue.length) {
     fqIdScoreRender();
     return;
   }
   state.running = true;
-  state.stopped = false;
   state.phase = queue.length ? 'initial' : '';
   const scoreReady = new Map(queue.map(row => {
     let resolve;
@@ -474,13 +539,16 @@ async function fqIdScoreStart(retry = false, useBridge = false) {
   const worker = async () => {
     while (!state.stopped && next < queue.length) {
       const row = queue[next++];
-      if (row.manuallyHidden || fqIdScoreCleanupHidden(row)) continue;
+      if (row.manuallyHidden || fqIdScoreCleanupHidden(row)) {
+        scoreReady.get(row.id)?.resolve();
+        continue;
+      }
       row.status = 'loading';
       fqIdScoreScheduleRender();
       try {
         // Same response supplies score and display-only metadata.
         // Never call the normal score side-effect path.
-        const response = await dualScoreRequest(() => fetchScore(row.id));
+        const response = await fqIdScoreRequest(() => fetchScore(row.id));
         const book = response?.book_info || response?.data?.book_info;
         if (book && typeof book === 'object' && !Array.isArray(book) && Object.keys(book).length) {
           fqIdScoreMergeMeta(row, response);
@@ -518,15 +586,17 @@ async function fqIdScoreStart(retry = false, useBridge = false) {
         row.error = '';
         fqIdScoreCleanupHidden(row);
       } catch (error) {
-        row.status = 'error';
-        row.error = String(error?.message || error);
+        row.status = error === fqIdScoreStoppedRequest ? 'pending' : 'error';
+        row.error = error === fqIdScoreStoppedRequest ? '' : String(error?.message || error);
+      } finally {
+        scoreReady.get(row.id)?.resolve();
+        fqIdScoreScheduleRender();
       }
-      fqIdScoreScheduleRender();
     }
   };
   // Initial scan uses Share API and WEB source only; APP relay is manual.
   try {
-    await Promise.all([fqIdScoreLoadYears(scoreReady), Promise.all(Array.from({ length: Math.min(5, queue.length) }, worker)).finally(() => {
+    await Promise.all([fqIdScoreLoadYears(scoreReady, queue.filter(row => !row.manuallyHidden && !fqIdScoreCleanupHidden(row))), Promise.all(Array.from({ length: Math.min(5, queue.length) }, worker)).finally(() => {
       for (const gate of scoreReady.values()) gate.resolve();
     })]);
   } finally {
