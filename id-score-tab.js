@@ -3,7 +3,7 @@
 const FQ_ID_SCORE_WORKERS = 8;
 const fqIdScoreYearFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Shanghai', year: 'numeric' });
 const fqIdScoreYear = time => fmtTime(time, fqIdScoreYearFormat);
-const fqIdScoreState = { rows: [], running: false, stopped: false, page: 1, timer: null, note: '', phase: '', yearsRunning: false, cleanupPolicy: null, stopSignal: null, unreadOnly: false };
+const fqIdScoreState = { rows: [], running: false, stopped: false, page: 1, timer: null, note: '', phase: '', yearsRunning: false, cleanupPolicy: null, stopSignal: null, unreadOnly: false, retryStats: null };
 const fqIdScoreEl = id => document.getElementById('idscore-' + id);
 
 function fqIdScoreParse(text) {
@@ -194,6 +194,11 @@ async function fqIdScoreRetryMissing(useBridge = false) {
   state.running = true;
   fqIdScoreResetStop();
   state.phase = useBridge ? 'bridge' : 'initial';
+  const stats = state.retryStats = {
+    share: { done: 0, errors: 0, genderFixed: 0, genderMissing: 0 },
+    web: { done: 0, errors: 0, genderFixed: 0, genderMissing: 0 },
+    bridge: { done: 0, errors: 0, genderFixed: 0, genderMissing: 0 },
+  };
   fqIdScoreRender();
   const direct = window.fqShareApiFetchShareInfo;
   const bridge = window.fqShareApiFetchBridgeMeta;
@@ -209,6 +214,8 @@ async function fqIdScoreRetryMissing(useBridge = false) {
   const eligible = row => !row.manuallyHidden && !fqIdScoreCleanupHidden(row);
   const update = async (row, fetcher, options) => {
     if (typeof fetcher !== 'function') return { attempted: false, na: false };
+    const source = fetcher === bridge ? stats.bridge : stats.share;
+    const lackedGender = ![0, 1, 2].includes(row.categoryGender);
     try {
       const response = await fqIdScoreRequest(() => fetcher(row.id, options), fetcher === bridge ? '' : 'id-score');
       fqIdScoreMergeMeta(row, response);
@@ -223,9 +230,18 @@ async function fqIdScoreRetryMissing(useBridge = false) {
         row.error = '';
         row.scoreUnavailableBoth = false;
       }
+      source.done++;
+      if (lackedGender) {
+        if ([0, 1, 2].includes(row.categoryGender)) source.genderFixed++;
+        else source.genderMissing++;
+      }
       return { attempted: true, na: /^N\/?A$/i.test(value) };
     } catch (error) {
-      if (error !== fqIdScoreStoppedRequest) console.warn('[Score theo ID] Retry', row.id, error);
+      if (error !== fqIdScoreStoppedRequest) {
+        source.done++;
+        source.errors++;
+        console.warn('[Score theo ID] Retry', row.id, error);
+      }
       return { attempted: error !== fqIdScoreStoppedRequest, na: false, error };
     }
   };
@@ -235,7 +251,9 @@ async function fqIdScoreRetryMissing(useBridge = false) {
       while (!state.stopped && next < rows.length) {
         const row = rows[next++];
         if (!eligible(row)) continue;
-        const needsMeta = fqIdScoreMissingFields(row).some(f => !['gender', 'full tag'].includes(f));
+        // Share API category_v2 can supply gender/full tag too. Retry Share
+        // first even when these are the only missing fields (e.g. after a VPN change).
+        const needsMeta = fqIdScoreMissingFields(row).length > 0;
         if (useBridge) {
           fallback.push({ row, result: { na: row.shareScoreNA === true } });
         } else {
@@ -278,7 +296,7 @@ async function fqIdScoreRetryMissing(useBridge = false) {
     }
     state.phase = '';
     // Retry WEB through the same flexible pool as the initial pass.
-    if (!useBridge && !state.stopped) await fqIdScoreLoadYears(new Map(), rows);
+    if (!useBridge && !state.stopped) await fqIdScoreLoadYears(new Map(), rows, stats.web);
   } finally {
     state.running = false;
     state.yearsRunning = false;
@@ -293,7 +311,7 @@ function fqIdScoreNeedsYears(row) {
   return !fqIdScoreMetadataMissing(row) && (row.status === 'done' || row.status === 'error') && fqIdScoreChapterYears(row).some(year => !year);
 }
 
-async function fqIdScoreLoadYears(scoreReady = new Map(), candidates = fqIdScoreSorted()) {
+async function fqIdScoreLoadYears(scoreReady = new Map(), candidates = fqIdScoreSorted(), stats = null) {
   const state = fqIdScoreState;
   const fetchPage = window.fqShareApiFetchBookPage;
   const fetchDetails = fetchPage || window.fqShareApiFetchChapterTimes;
@@ -311,6 +329,7 @@ async function fqIdScoreLoadYears(scoreReady = new Map(), candidates = fqIdScore
       await scoreReady.get(row.id)?.promise;
       if (state.stopped || row.manuallyHidden || fqIdScoreCleanupHidden(row) || !needsPage(row)) continue;
       row.chapterYearsLoading = true;
+      const lackedGender = ![0, 1, 2].includes(row.categoryGender);
       try {
         const details = await fqIdScoreRequest(() => fetchDetails(row.id), 'id-web');
         if (Array.isArray(details?.tags) && details.tags.length) row.fullTags = [...new Set([...(row.fullTags || []), ...details.tags])];
@@ -323,8 +342,18 @@ async function fqIdScoreLoadYears(scoreReady = new Map(), candidates = fqIdScore
         }
         row.lastChapterYear = row.fanqieLastYear || row.lastChapterYear;
         row.firstChapterYear = row.fanqieFirstYear || row.firstChapterYear;
+        if (stats) {
+          stats.done++;
+          if (lackedGender) {
+            if ([0, 1, 2].includes(row.categoryGender)) stats.genderFixed++;
+            else stats.genderMissing++;
+          }
+        }
       } catch (error) {
-        if (error !== fqIdScoreStoppedRequest) console.warn('[Score theo ID] Lỗi tải trang truyện Fanqie', row.id, error);
+        if (error !== fqIdScoreStoppedRequest) {
+          if (stats) { stats.done++; stats.errors++; }
+          console.warn('[Score theo ID] Lỗi tải trang truyện Fanqie', row.id, error);
+        }
       }
       if (!state.stopped) row.chapterYearsChecked = true;
       row.chapterYearsLoading = false;
@@ -384,6 +413,10 @@ function fqIdScoreRender() {
   const numeric = sorted.filter(row => row.status === 'done' && row.score !== null).length;
   const missingYears = sorted.filter(fqIdScoreNeedsYears).length;
   const retryCount = sorted.filter(fqIdScoreNeedsRetry).length;
+  const retryProgress = state.retryStats ? Object.entries(state.retryStats)
+    .filter(([, source]) => source.done > 0)
+    .map(([name, source]) => `${name === 'share' ? 'Share API' : name === 'web' ? 'WEB' : 'Bridge'}: ${source.done} đã thử, ${source.genderFixed} lấy được gender, ${source.genderMissing} vẫn thiếu gender, ${source.errors} lỗi request`)
+    .join(' · ') : '';
   const yearNote = missingYears && !state.running
     ? !window.fqShareApiFetchBookPage && !window.fqShareApiFetchChapterTimes
       ? 'Cập nhật Fanqie Share API Score Bridge lên 1.6.3 rồi tải lại trang để lấy năm, tag và gender.'
@@ -400,7 +433,7 @@ function fqIdScoreRender() {
   const statusText = state.running
     ? state.stopped ? 'Đang dừng…' : progress || 'Đang xử lý…'
     : state.stopped ? 'Đã dừng.' : 'Sẵn sàng.';
-  fqIdScoreEl('info').textContent = `${statusText} ${done}/${sorted.length} ID xong · ${numeric} có điểm · ${done - numeric} N/A · ${errors} lỗi · ${pending} chưa xong. ${retryCount ? `${retryCount} ID cần thử lại.` : ''} ${state.note} ${yearNote} ${tagNote} ${policyNote}`.trim();
+  fqIdScoreEl('info').textContent = `${statusText} ${done}/${sorted.length} ID xong · ${numeric} có điểm · ${done - numeric} N/A · ${errors} lỗi · ${pending} chưa xong. ${retryCount ? `${retryCount} ID cần thử lại.` : ''} ${state.note} ${retryProgress} ${yearNote} ${tagNote} ${policyNote}`.trim();
   fqIdScoreEl('start').disabled = state.running;
   fqIdScoreEl('input').disabled = state.running;
   fqIdScoreEl('clear').disabled = state.running;
@@ -470,6 +503,7 @@ function fqIdScoreClear() {
   fqIdScoreState.stopped = false;
   fqIdScoreState.note = '';
   fqIdScoreState.unreadOnly = false;
+  fqIdScoreState.retryStats = null;
   fqIdScoreRender();
 }
 
@@ -508,6 +542,7 @@ async function fqIdScoreStart(retry = false, useBridge = false, unreadOnly = fal
   if (!useBridge && (retry || candidates.length) && typeof fetchScore !== 'function') { toast('Cập nhật công cụ Fanqie score lên 1.5.1 rồi tải lại trang để lấy trực tiếp Share API.', 'err'); return; }
   state.cleanupPolicy = policy;
   state.unreadOnly = filterRead;
+  state.retryStats = null;
   if (retry) {
     // Retry in the same mode, including a fresh read-list check.
     if (readIds) {

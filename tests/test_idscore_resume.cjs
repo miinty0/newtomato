@@ -264,3 +264,45 @@ test('retry inherits unread mode and refreshes read.json before sending requests
   assert.deepEqual(calls,[ids[0],ids[2]]);
   assert.deepEqual(h.visible(),[ids[0],ids[2]]);
 });
+test('199 gender-only failures retry Share first and preserve known score; no redundant WEB when gender recovers', async()=>{
+  const input=Array.from({length:199},(_,i)=>'7569431547728645'+String(i).padStart(3,'0'));
+  const noGender={...full,book_info:{...full.book_info,category_v2:[{Name:'Tag'}]}};
+  let shareCalls=0,webCalls=0;
+  const h=harness(async()=>{shareCalls++;return noGender;},input);
+  h.ctx.window.fqShareApiFetchBookPage=async()=>{webCalls++;return {tags:['Tag'],gender:null};};
+  await h.ctx.fqIdScoreStart();
+  assert.equal(h.rows().filter(row=>h.ctx.fqIdScoreNeedsRetry(row)).length,199);
+  assert.ok(h.rows().every(row=>Array.from(h.ctx.fqIdScoreMissingFields(row)).join(',')==='gender'));
+  shareCalls=webCalls=0;
+  h.ctx.window.fqShareApiFetchShareInfo=async()=>{shareCalls++;return {...full,score:'9.9'};};
+  await h.ctx.fqIdScoreStart(true);
+  assert.equal(shareCalls,199);
+  assert.equal(webCalls,0);
+  assert.ok(h.rows().every(row=>row.categoryGender===0 && row.score===8.8));
+  assert.equal(h.el('idscore-retry').disabled,true);
+  assert.match(h.el('idscore-info').textContent,/Share API: 199 đã thử, 199 lấy được gender/);
+});
+test('gender-only retry falls back to WEB for unresolved or failed Share, reports both outcome types',async()=>{
+  const noGender={...full,book_info:{...full.book_info,category_v2:[{Name:'Tag'}]}};
+  const h=harness(async()=>noGender,ids.slice(0,3));
+  h.ctx.window.fqShareApiFetchBookPage=async()=>({tags:['Tag'],gender:null});
+  await h.ctx.fqIdScoreStart();
+  h.ctx.window.fqShareApiFetchShareInfo=async id=>{
+    if(id===ids[0])return full;
+    if(id===ids[1])throw Error('HTTP 403');
+    return noGender;
+  };
+  const web=[];
+  h.ctx.window.fqShareApiFetchBookPage=async id=>{
+    web.push(id);
+    return {tags:['Tag'],gender:id===ids[1]?1:null};
+  };
+  await h.ctx.fqIdScoreStart(true);
+  assert.deepEqual(web.sort(),ids.slice(1,3));
+  assert.equal(h.rows()[0].categoryGender,0);
+  assert.equal(h.rows()[1].categoryGender,1);
+  assert.equal(h.ctx.fqIdScoreNeedsRetry(h.rows()[2]),true);
+  assert.match(h.el('idscore-info').textContent,/1 ID cần thử lại/);
+  assert.match(h.el('idscore-info').textContent,/Share API: 3 đã thử, 1 lấy được gender, 1 vẫn thiếu gender, 1 lỗi request/);
+  assert.match(h.el('idscore-info').textContent,/WEB: 2 đã thử, 1 lấy được gender, 1 vẫn thiếu gender, 0 lỗi request/);
+});
