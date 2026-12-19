@@ -23,7 +23,7 @@ function harness(fetchScore) {
   const ids = ['7569431547728645182', '7676513996333124632', '7676513996333124633'];
   const elements = new Map();
   const queued = [];
-  const ctx = vm.createContext({URL, fetch: async () => ({ok: true, json: async () => cleanupPolicy}), queueReadIds: ids => queued.push(...ids), _bookRegistry: {}, fqRankingFirstTimeCache: {}, ensureCleanupKeywords: async () => {}, considerCleanupRead: () => false, cleanupKeywordReadIds: new Set(), window: {fqShareApiFetchShareInfo: fetchScore},
+  const ctx = vm.createContext({URL, fetch: async () => ({ok: true, json: async () => cleanupPolicy}), queueReadIds: ids => queued.push(...ids), _bookRegistry: {}, fqRankingFirstTimeCache: {}, ensureCleanupKeywords: async () => {}, considerCleanupRead: () => false, cleanupKeywordReadIds: new Set(), pendingRead: {idscore: new Set()}, window: {fqShareApiFetchShareInfo: fetchScore},
     document: {getElementById(id) {
       if (!elements.has(id)) elements.set(id, {value: ids.join('\n')});
       return elements.get(id);
@@ -178,7 +178,7 @@ test('ID copy hides cleanup matches and includes failed scores in both formats',
   await h.ctx.fqIdScoreCopy(false);
   await h.ctx.fqIdScoreCopy(true);
   assert.equal(copied[0], '2\n5\n3');
-  assert.equal(copied[1], 'ID\tScore\n2\t8.4\n5\tN/A\n3\tERROR');
+  assert.equal(copied[1], '2|8.4đ\n5|N/A\n3|ERROR');
   assert(!h.ctx.document.getElementById('idscore-results').innerHTML.includes('双男'));
 });
 
@@ -201,7 +201,7 @@ test('manual hide removes a row from display and both copy formats, including af
   await h.ctx.fqIdScoreCopy(false);
   await h.ctx.fqIdScoreCopy(true);
   assert.equal(copied[0], '103\n102');
-  assert.equal(copied[1], 'ID\tScore\n103\t8\n102\tERROR');
+  assert.equal(copied[1], '103|8đ\n102|ERROR');
   h.ctx.fqIdScoreHide('102');
   h.ctx.fqIdScoreHide('103');
   assert.equal(h.ctx.document.getElementById('idscore-copy').disabled, true);

@@ -661,7 +661,7 @@ async function fqIdScoreCopy(withScore) {
   const rows = fqIdScoreSorted().filter(row => row.status === 'done' || row.status === 'error');
   if (!rows.length) return;
   const text = withScore
-    ? 'ID\tScore\n' + rows.map(row => row.id + '\t' + (row.status === 'error' ? 'ERROR' : row.score === null ? 'N/A' : row.display)).join('\n')
+    ? rows.map(row => row.id + '|' + (row.status === 'error' ? 'ERROR' : row.score === null ? 'N/A' : row.display + 'đ')).join('\n')
     : rows.map(row => row.id).join('\n');
   try {
     await navigator.clipboard.writeText(text);
