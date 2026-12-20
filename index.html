@@ -126,7 +126,7 @@
     background: var(--surface);
     border-bottom: 1px solid var(--border);
     padding: 0 24px;
-    display: flex; gap: 0;
+    display: flex; gap: 0; flex-wrap: wrap; align-items: center;
   }
   .tab-btn {
     padding: 14px 20px;
@@ -153,6 +153,8 @@
     padding: 3px;
     margin: 10px 0;
   }
+  #story-type-filter { margin-left: 8px; }
+  #story-type-filter[hidden] { display: none; }
   .status-filter-btn {
     border: none; background: none; cursor: pointer;
     font-family: 'DM Sans', sans-serif;
@@ -873,6 +875,11 @@
     <button class="status-filter-btn" data-value="Completed" onclick="setStatusFilter('Completed')">Hoàn thành</button>
     <button class="status-filter-btn" data-value="Hidden" onclick="setStatusFilter('Hidden')">Ẩn</button>
   </div>
+  <div class="status-filter" id="story-type-filter" title="Lọc theo tag 衍生" role="group" aria-label="Loại truyện" hidden>
+    <button class="status-filter-btn active" data-value="all" onclick="setStoryTypeFilter('all')" aria-pressed="true">Tất cả</button>
+    <button class="status-filter-btn" data-value="original" onclick="setStoryTypeFilter('original')" aria-pressed="false">Nguyên sang</button>
+    <button class="status-filter-btn" data-value="derivative" onclick="setStoryTypeFilter('derivative')" aria-pressed="false">Diễn sinh</button>
+  </div>
   <button class="tab-btn" id="retry-scores-btn" onclick="retryLoadingScores()" title="Tải đồng thời toàn bộ score còn thiếu trên trang hiện tại và tự lặp lại đến khi hoàn tất; bấm lần nữa để dừng" style="font-size:12px;padding:10px 14px;color:var(--muted);">⭐ Retry score</button>
   <button class="tab-btn" id="cleanup-btn" onclick="runFullCleanup()" title="Dọn truyện đã đọc khỏi latest, history, cache, category, rank-cat và các file seen" style="font-size:12px;padding:10px 14px;color:var(--muted);">🧹 Dọn dẹp</button>
   <button class="tab-btn" id="read-queue-button" onclick="document.getElementById('read-queue-dialog').showModal(); renderReadQueueStatus()" aria-haspopup="dialog" aria-live="polite">Queue Read: 0</button>
@@ -1360,6 +1367,9 @@ let specialLoading = false;
 const STATUS_FILTER_KEY = 'fq_status_filter';
 let statusFilter = localStorage.getItem(STATUS_FILTER_KEY) || 'all';
 if (!['all', 'Ongoing', 'Completed', 'Hidden'].includes(statusFilter)) statusFilter = 'all';
+const STORY_TYPE_FILTER_KEY = 'fq_story_type_filter';
+let storyTypeFilter = localStorage.getItem(STORY_TYPE_FILTER_KEY) || 'all';
+if (!['all', 'original', 'derivative'].includes(storyTypeFilter)) storyTypeFilter = 'all';
 let lastRegularTab = 'home';
 // Dual mode: one ordinary scan slot, independent of the ID-score view.
 let dualOrdinaryTab = 'home';
@@ -1503,8 +1513,51 @@ function unobserveScoresIn(root) {
   root.querySelectorAll('.score-badge').forEach(el => _scoreObserver.unobserve(el));
 }
 
+// The story type is determined exclusively by the original tags, not by the title or abstract.
+function containsDerivativeTag(tags) {
+  if (Array.isArray(tags)) return tags.some(containsDerivativeTag);
+  if (tags && typeof tags === 'object') return containsDerivativeTag(tags.Name ?? tags.name ?? tags.tag_name ?? tags.tagName);
+  return typeof tags === 'string' && tags.includes('衍生');
+}
+function bookMatchesStoryType(book, extraTags, value = storyTypeFilter) {
+  if (value === 'all') return true;
+  const derivative = containsDerivativeTag(book?.tags) || containsDerivativeTag(extraTags);
+  return value === 'derivative' ? derivative : !derivative;
+}
+function storyTypeFilterLabel(value = storyTypeFilter) {
+  return value === 'original' ? 'Nguyên sang' : value === 'derivative' ? 'Diễn sinh' : 'Tất cả';
+}
+function updateStoryTypeFilterUI() {
+  const box = document.getElementById('story-type-filter');
+  if (!box) return;
+  box.hidden = document.getElementById('tab-home')?.classList.contains('active') ?? true;
+  box.querySelectorAll('button[data-value]').forEach(button => {
+    const active = button.dataset.value === storyTypeFilter;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
+}
+function refreshIdScoreFilters() {
+  if (typeof fqIdScoreState === 'undefined' || typeof fqIdScoreRender !== 'function') return;
+  fqIdScoreState.page = 1;
+  fqIdScoreRender();
+}
+function setStoryTypeFilter(value) {
+  if (!['all', 'original', 'derivative'].includes(value) || value === storyTypeFilter) return;
+  flushStatusesAtViewBoundary();
+  storyTypeFilter = value;
+  localStorage.setItem(STORY_TYPE_FILTER_KEY, value);
+  updateStoryTypeFilterUI();
+  booksPage.daily = booksPage.category = booksPage.rankcat = booksPage.special = booksPage.rankings = 1;
+  if (dailyLoaded) renderDaily();
+  renderCatPanels();
+  renderRcPanels();
+  if (typeof fqRankingState !== 'undefined' && fqRankingState.initialized) renderRankings();
+  if (specialLoaded) renderSpecial();
+  refreshIdScoreFilters();
+}
 function filterByStatus(books) {
-  books = books.filter(book => !automaticReadHidden.has(normalizedBookId(book)));
+  books = books.filter(book => !automaticReadHidden.has(normalizedBookId(book)) && bookMatchesStoryType(book));
   if (statusFilter === 'all') return books;
   return books.filter(b => b.status === statusFilter);
 }
@@ -1531,6 +1584,7 @@ function setStatusFilter(value) {
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
     document.querySelectorAll('.tabs-bar .tab-btn[data-tab]').forEach(b => b.classList.remove('active'));
     document.getElementById('tab-special').classList.add('active');
+    updateStoryTypeFilterUI();
     if (specialLoaded) renderSpecial();
     else loadSpecial();
     return;
@@ -1544,10 +1598,11 @@ function setStatusFilter(value) {
   renderCatPanels();
   renderRcPanels();
   if (typeof fqRankingState !== 'undefined' && fqRankingState.initialized) { booksPage.rankings = 1; renderRankings(); }
+  refreshIdScoreFilters();
 }
 
 function updateStatusFilterUI() {
-  document.querySelectorAll('.status-filter-btn').forEach(b => {
+  document.querySelectorAll('#status-filter .status-filter-btn').forEach(b => {
     b.classList.toggle('active', b.dataset.value === statusFilter);
   });
   const homeLabel = document.getElementById('home-filter-label');
@@ -1636,6 +1691,8 @@ function switchTab(id, btn) {
   document.querySelectorAll('.tabs-bar .tab-btn[data-tab]').forEach(b => b.classList.remove('active'));
   document.getElementById('tab-' + id).classList.add('active');
   btn.classList.add('active');
+  updateStoryTypeFilterUI();
+  if (id === 'idscore' && typeof fqIdScoreRender === 'function') fqIdScoreRender();
 
   if (id === 'daily' && !dailyLoaded) {
     dailyLoaded = true;
@@ -3220,11 +3277,11 @@ function retryQualifiedScoreScan(tab) {
 }
 
 function qualifiedScanScopeKey(tab, rankMax) {
-  if (tab === 'rankings') return JSON.stringify([sharedScoreMinimum(), statusFilter, fqRankingBoardKey()]);
+  if (tab === 'rankings') return JSON.stringify([sharedScoreMinimum(), statusFilter, storyTypeFilter, fqRankingBoardKey()]);
   const prefix = tab === 'daily' ? 'daily' : tab === 'category' ? 'cat' : 'rc';
   const mode = categoryViewMode[tab] || 'single';
   const selected = mode === 'all' || tab === 'daily' ? null : String(tab === 'category' ? _catSelectValue : rcSelectValue);
-  return JSON.stringify([rankMax, sharedScoreMinimum(), statusFilter,
+  return JSON.stringify([rankMax, sharedScoreMinimum(), statusFilter, storyTypeFilter,
     document.getElementById(prefix + '-search').value.toLowerCase().trim(), mode, selected]);
 }
 
@@ -3897,7 +3954,7 @@ function renderDaily() {
   const statusBooks = filterByStatus(unreadListBooks(dailyRawBooks, dailyReadSet));
   const books = query ? statusBooks.filter(b => bookMatchesQuery(b, query)) : statusBooks;
   unobserveScoresIn(container);
-  const filterSuffix = statusFilter !== 'all' ? ` · lọc: ${statusFilterLabel()}` : '';
+  const filterSuffix = (statusFilter !== 'all' ? ` · lọc: ${statusFilterLabel()}` : '') + (storyTypeFilter !== 'all' ? ` · ${storyTypeFilterLabel()}` : '');
   const searchSuffix = query ? ` · tìm: "${query}"` : '';
   infoEl.textContent = `Cập nhật: ${dailyUpdateTime} · ${books.length} cuốn chưa đọc · ${dailyDaysLoaded} snapshot${filterSuffix}${searchSuffix}`;
 
@@ -3907,7 +3964,7 @@ function renderDaily() {
       ? `<div class="state-box"><div class="icon">🎉</div>Bạn đã đọc hết tất cả sách được đề xuất!</div>`
       : query
         ? `<div class="state-box"><div class="icon">📭</div>Không tìm thấy truyện khớp "${escapeHTML(query)}".</div>`
-        : `<div class="state-box"><div class="icon">📭</div>Không có truyện nào khớp bộ lọc trạng thái "${escapeHTML(statusFilterLabel())}".</div>`;
+        : `<div class="state-box"><div class="icon">📭</div>Không có truyện nào khớp bộ lọc hiện tại.</div>`;
     return;
   }
   const page = renderPagination('daily', books.length);
@@ -4775,12 +4832,12 @@ function renderRcPanels() {
     const allBooks = filterByStatus(unreadListBooks(data.books, readSet))
       .sort((a, b) => compareBooksByRank(a, b, 'currentPos'));
 
-    const filterSuffix = statusFilter !== 'all' ? ` · lọc: ${statusFilterLabel()}` : '';
+    const filterSuffix = (statusFilter !== 'all' ? ` · lọc: ${statusFilterLabel()}` : '') + (storyTypeFilter !== 'all' ? ` · ${storyTypeFilterLabel()}` : '');
     infoEl.textContent = `${catName} · Cập nhật: ${data.update_time || '—'} · ${allBooks.length} cuốn chưa đọc${filterSuffix}`;
 
     if (allBooks.length === 0) {
       clearPagination('rankcat');
-      container.innerHTML = `<div class="state-box"><div class="icon">🎉</div>Không còn sách chưa đọc khớp bộ lọc trạng thái trong danh mục này.</div>`;
+      container.innerHTML = `<div class="state-box"><div class="icon">🎉</div>Không còn sách chưa đọc khớp bộ lọc trong danh mục này.</div>`;
       return;
     }
 
@@ -5035,7 +5092,7 @@ function renderSpecial() {
   const container = document.getElementById('special-books');
   const infoEl = document.getElementById('special-update-info');
   const query = document.getElementById('special-search').value.toLowerCase().trim();
-  const availableBooks = specialBooks.filter(b => !automaticReadHidden.has(normalizedBookId(b)));
+  const availableBooks = specialBooks.filter(b => !automaticReadHidden.has(normalizedBookId(b)) && bookMatchesStoryType(b));
   const books = query ? availableBooks.filter(b =>
     bookMatchesQuery(b, query, true)
   ) : availableBooks;
@@ -5044,7 +5101,7 @@ function renderSpecial() {
   const noRankCount = specialBooks.filter(b => b._specialNoRank).length;
   infoEl.textContent = `${specialBooks.length} truyện · ${hiddenCount} Hidden · ${noRankCount} thiếu rank` +
     (specialScanErrors ? ` · ⚠ ${specialScanErrors} file lỗi, bấm Quét lại` : '') +
-    (query ? ` · tìm thấy ${books.length}` : '');
+    (query || storyTypeFilter !== 'all' ? ` · tìm thấy ${books.length}` : '');
   if (books.length === 0) {
     clearPagination('special');
     container.innerHTML = `<div class="state-box"><div class="icon">📭</div>${query ? 'Không có truyện khớp tìm kiếm.' : 'Không tìm thấy truyện Hidden hoặc thiếu rank trong các file đã quét.'}</div>`;
@@ -5080,6 +5137,7 @@ async function initApp() {
   renderRcHistory();
   await synchronizeCategoryFileLists();
   updateStatusFilterUI();
+  updateStoryTypeFilterUI();
   if (statusFilter === 'Hidden') setStatusFilter('Hidden');
 }
 
@@ -5144,7 +5202,7 @@ loadConfig();
 </script>
 <script src="ranking-utils.js?v=20261023-bulk"></script>
 <script src="ranking-tab.js?v=20261215-dual-view"></script>
-<script src="id-score-tab.js?v=24-copy-double-pipe"></script>
+<script src="id-score-tab.js?v=25-story-type"></script>
 <script src="read-removal.js"></script>
 </body>
 </html>

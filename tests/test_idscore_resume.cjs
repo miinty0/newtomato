@@ -306,3 +306,94 @@ test('gender-only retry falls back to WEB for unresolved or failed Share, report
   assert.match(h.el('idscore-info').textContent,/Share API: 3 đã thử, 1 lấy được gender, 1 vẫn thiếu gender, 1 lỗi request/);
   assert.match(h.el('idscore-info').textContent,/WEB: 2 đã thử, 1 lấy được gender, 1 vẫn thiếu gender, 0 lỗi request/);
 });
+
+test('story type and status filters compose using tags only, including extra ID-score tags', () => {
+  const h=harness(async()=>full,[]);
+  const ctx=h.ctx;
+  ctx.storyTypeFilter='all';
+  ctx.statusFilter='all';
+  ctx.automaticReadHidden=new Set();
+  ctx.normalizedBookId=b=>String(b.book_id);
+  vm.runInContext(html.slice(html.indexOf('// The story type is determined'),html.indexOf('function statusFilterLabel')),ctx);
+  const books=[
+    {book_id:'1',tags:['男频衍生','冒险'],status:'Ongoing'},
+    {book_id:'2',tags:'动漫衍生,友情',status:'Completed'},
+    {book_id:'3',tags:['都市'],book_name:'衍生',abstract:'衍生',status:'Completed'},
+    {book_id:'4',tags:[],status:'Ongoing'},
+    {book_id:'5',tags:[{Name:'女频衍生'}],status:'Completed'},
+    {book_id:'6',status:'Completed'},
+  ];
+  const filtered=()=>Array.from(ctx.filterByStatus(books),b=>b.book_id);
+  ctx.storyTypeFilter='derivative'; assert.deepEqual(filtered(),['1','2','5']);
+  ctx.statusFilter='Completed'; assert.deepEqual(filtered(),['2','5']);
+  ctx.storyTypeFilter='original'; assert.deepEqual(filtered(),['3','6']);
+  ctx.statusFilter='Ongoing'; assert.deepEqual(filtered(),['4']);
+  ctx.storyTypeFilter='all'; assert.deepEqual(filtered(),['1','4']);
+  ctx.statusFilter='all'; ctx.automaticReadHidden.add('1'); assert.deepEqual(filtered(),['2','3','4','5','6']);
+});
+
+test('ID score filters compose and copy only matched rows, without rescan or retry loss', async()=>{
+  const calls=[];
+  const h=harness(async id=>{
+    calls.push(id);
+    return {...full,book_info:{...full.book_info,
+      creation_status:id===ids[1]?0:1,
+      category_v2:[{Name:id===ids[0]?'动漫衍生':id===ids[1]?'女频衍生':'都市',Gender:0}]}};
+  }, ids.slice(0,3));
+  h.ctx.storyTypeFilter='all';
+  h.ctx.statusFilter='all';
+  vm.runInContext(html.slice(html.indexOf('// The story type is determined'),html.indexOf('function statusFilterLabel')),h.ctx);
+  await h.ctx.fqIdScoreStart();
+  h.ctx.storyTypeFilter='derivative'; h.ctx.statusFilter='Ongoing';
+  assert.deepEqual(h.visible(),[ids[0]]);
+  const copied=[]; h.ctx.navigator={clipboard:{writeText:async text=>copied.push(text)}};h.ctx.toast=()=>{};
+  await h.ctx.fqIdScoreCopy(true);
+  assert.deepEqual(copied,[ids[0]+'||8.8đ']);
+  calls.length=0;
+  await h.ctx.fqIdScoreStart(); assert.equal(calls.length,0);
+  assert.equal(h.rows().length,3);
+  // A filtered-out incomplete row remains retryable.
+  h.rows()[2].categoryGender=null;
+  h.ctx.fqIdScoreRender();
+  assert.equal(h.el('idscore-retry').disabled,false);
+  await h.ctx.fqIdScoreStart(true);
+  assert.deepEqual(calls,[ids[2]]);
+  h.ctx.storyTypeFilter='original';h.ctx.statusFilter='all';
+  assert.deepEqual(h.visible(),[ids[2]]);
+  h.ctx.storyTypeFilter='all'; assert.deepEqual(h.visible(),ids.slice(0,3));
+});
+test('ordinary tabs use both filters for score candidates and copied IDs; changing story type changes scan scope',()=>{
+  const h=harness(async()=>full,[]);
+  const ctx=h.ctx;
+  ctx.storyTypeFilter='derivative';ctx.statusFilter='Completed';
+  ctx.automaticReadHidden=new Set();ctx.normalizedBookId=b=>String(b.book_id);
+  const books=[
+    {book_id:'1',tags:['男频衍生'],status:'Completed',hot_rank:1,currentPos:1},
+    {book_id:'2',tags:['都市'],status:'Completed',hot_rank:2,currentPos:2},
+    {book_id:'3',tags:['女频衍生'],status:'Ongoing',hot_rank:3,currentPos:3},
+  ];
+  ctx.dailyRawBooks=books;ctx.categoryViewMode={category:'all',rankcat:'all'};
+  ctx.catData={'24':{data:{books},readSet:new Set()}};
+  ctx.rcData={'24':{data:{books},readSet:new Set()}};
+  ctx._catSelectValue=ctx.rcSelectValue='24';
+  ctx.fqRankingState={books};ctx.fqRankingReadSet=new Set();
+  ctx.fqRankingBookAllowed=()=>true;ctx.fqRankingBoardKey=()=> 'board';
+  ctx.unreadListBooks=b=>b;ctx.sharedScoreMinimum=()=>8;ctx.scoreListLimit=()=>null;
+  ctx.scoreCache=new Map(books.map(b=>[b.book_id,'9']));ctx.isReadForList=()=>false;
+  ctx.scorePassesMinimum=(score,min)=>Number(score)>=min;
+  ctx.compareBooksByRank=(a,b,field)=>a[field]-b[field];
+  vm.runInContext(html.slice(html.indexOf('// The story type is determined'),html.indexOf('function statusFilterLabel')),ctx);
+  const rankingSource=fs.readFileSync(__dirname+'/../ranking-tab.js','utf8');
+  vm.runInContext(rankingSource.slice(rankingSource.indexOf('function fqFilteredRankingBooks()'),rankingSource.indexOf('function renderRankings()')),ctx);
+  vm.runInContext(html.slice(html.indexOf('function scoreCandidatesForTab('),html.indexOf('const qualifiedScoreScans =')),ctx);
+  vm.runInContext(html.slice(html.indexOf('function qualifiedScanScopeKey('),html.indexOf('function renderQualifiedScorePage(')),ctx);
+  for(const tab of ['daily','category','rankcat','rankings']){
+    assert.deepEqual(Array.from(ctx.scoreCandidatesForTab(tab),row=>row.id),['1']);
+    assert.deepEqual(Array.from(ctx.qualifiedBookIdsForTab(tab).ids),['1']);
+    const before=ctx.qualifiedScanScopeKey(tab,null);
+    ctx.storyTypeFilter='original';
+    assert.deepEqual(Array.from(ctx.qualifiedBookIdsForTab(tab).ids),['2']);
+    assert.notEqual(ctx.qualifiedScanScopeKey(tab,null),before);
+    ctx.storyTypeFilter='derivative';
+  }
+});

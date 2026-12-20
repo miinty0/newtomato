@@ -63,7 +63,15 @@ function fqIdScoreCleanupHidden(row) {
   return true;
 }
 
-function fqIdScoreSorted() {
+function fqIdScoreMatchesFilters(row) {
+  const book = row.book || {};
+  if (typeof bookMatchesStoryType === 'function' && !bookMatchesStoryType(book, row.fullTags)) return false;
+  if (typeof statusFilter === 'undefined' || statusFilter === 'all' || statusFilter === 'Hidden') return true;
+  const creation = String(book.creation_status ?? '');
+  const status = creation === '0' ? 'Completed' : creation === '1' ? 'Ongoing' : book.status;
+  return status === statusFilter;
+}
+function fqIdScoreSorted(applyFilters = true) {
   const group = row => row.status === 'done' ? (row.score === null ? 1 : 0) : row.status === 'error' ? 2 : 3;
   const readCount = row => {
     const raw = row.book?.read_count;
@@ -71,7 +79,7 @@ function fqIdScoreSorted() {
     const count = Number(raw);
     return Number.isFinite(count) && count >= 0 ? count : -1;
   };
-  return fqIdScoreState.rows.filter(row => !row.manuallyHidden && !fqIdScoreCleanupHidden(row)).sort((a, b) =>
+  return fqIdScoreState.rows.filter(row => !row.manuallyHidden && !fqIdScoreCleanupHidden(row) && (!applyFilters || fqIdScoreMatchesFilters(row))).sort((a, b) =>
     group(a) - group(b) || (group(a) === 0 ? (b.score - a.score || readCount(b) - readCount(a)) : 0) || a.order - b.order);
 }
 
@@ -154,7 +162,7 @@ function fqIdScoreCoverLoaded(img) {
   const row = fqIdScoreState.rows.find(r => r.id === img.dataset.id);
   if (row && row.coverFailed) {
     row.coverFailed = false;
-    fqIdScoreEl('retry').disabled = fqIdScoreState.running || !fqIdScoreSorted().some(fqIdScoreNeedsRetry);
+    fqIdScoreEl('retry').disabled = fqIdScoreState.running || !fqIdScoreSorted(false).some(fqIdScoreNeedsRetry);
     if (fqIdScoreEl('bridge')) fqIdScoreEl('bridge').disabled = fqIdScoreEl('retry').disabled;
   }
 }
@@ -189,7 +197,7 @@ function fqIdScoreMergeMeta(row, response) {
 
 async function fqIdScoreRetryMissing(useBridge = false) {
   const state = fqIdScoreState;
-  const rows = fqIdScoreSorted().filter(fqIdScoreNeedsRetry);
+  const rows = fqIdScoreSorted(false).filter(fqIdScoreNeedsRetry);
   if (!rows.length) return fqIdScoreRender();
   state.running = true;
   fqIdScoreResetStop();
@@ -311,7 +319,7 @@ function fqIdScoreNeedsYears(row) {
   return !fqIdScoreMetadataMissing(row) && (row.status === 'done' || row.status === 'error') && fqIdScoreChapterYears(row).some(year => !year);
 }
 
-async function fqIdScoreLoadYears(scoreReady = new Map(), candidates = fqIdScoreSorted(), stats = null) {
+async function fqIdScoreLoadYears(scoreReady = new Map(), candidates = fqIdScoreSorted(false), stats = null) {
   const state = fqIdScoreState;
   const fetchPage = window.fqShareApiFetchBookPage;
   const fetchDetails = fetchPage || window.fqShareApiFetchChapterTimes;
@@ -406,13 +414,14 @@ function fqIdScoreBookHTML(row) {
 
 function fqIdScoreRender() {
   const state = fqIdScoreState;
-  const sorted = fqIdScoreSorted();
-  const done = sorted.filter(row => row.status === 'done').length;
-  const errors = sorted.filter(row => row.status === 'error').length;
-  const pending = sorted.filter(row => row.status === 'pending' || row.status === 'loading' || row.status === 'deferred').length;
-  const numeric = sorted.filter(row => row.status === 'done' && row.score !== null).length;
-  const missingYears = sorted.filter(fqIdScoreNeedsYears).length;
-  const retryCount = sorted.filter(fqIdScoreNeedsRetry).length;
+  const allRows = fqIdScoreSorted(false);
+  const sorted = allRows.filter(fqIdScoreMatchesFilters);
+  const done = allRows.filter(row => row.status === 'done').length;
+  const errors = allRows.filter(row => row.status === 'error').length;
+  const pending = allRows.filter(row => row.status === 'pending' || row.status === 'loading' || row.status === 'deferred').length;
+  const numeric = allRows.filter(row => row.status === 'done' && row.score !== null).length;
+  const missingYears = allRows.filter(fqIdScoreNeedsYears).length;
+  const retryCount = allRows.filter(fqIdScoreNeedsRetry).length;
   const retryProgress = state.retryStats ? Object.entries(state.retryStats)
     .filter(([, source]) => source.done > 0)
     .map(([name, source]) => `${name === 'share' ? 'Share API' : name === 'web' ? 'WEB' : 'Bridge'}: ${source.done} đã thử, ${source.genderFixed} lấy được gender, ${source.genderMissing} vẫn thiếu gender, ${source.errors} lỗi request`)
@@ -433,7 +442,7 @@ function fqIdScoreRender() {
   const statusText = state.running
     ? state.stopped ? 'Đang dừng…' : progress || 'Đang xử lý…'
     : state.stopped ? 'Đã dừng.' : 'Sẵn sàng.';
-  fqIdScoreEl('info').textContent = `${statusText} ${done}/${sorted.length} ID xong · ${numeric} có điểm · ${done - numeric} N/A · ${errors} lỗi · ${pending} chưa xong. ${retryCount ? `${retryCount} ID cần thử lại.` : ''} ${state.note} ${retryProgress} ${yearNote} ${tagNote} ${policyNote}`.trim();
+  fqIdScoreEl('info').textContent = `${statusText} ${done}/${allRows.length} ID xong · ${numeric} có điểm · ${done - numeric} N/A · ${errors} lỗi · ${pending} chưa xong. ${sorted.length !== allRows.length ? `Hiển thị ${sorted.length}/${allRows.length} theo bộ lọc.` : ''} ${retryCount ? `${retryCount} ID cần thử lại.` : ''} ${state.note} ${retryProgress} ${yearNote} ${tagNote} ${policyNote}`.trim();
   fqIdScoreEl('start').disabled = state.running;
   fqIdScoreEl('input').disabled = state.running;
   fqIdScoreEl('clear').disabled = state.running;
@@ -555,7 +564,7 @@ async function fqIdScoreStart(retry = false, useBridge = false, unreadOnly = fal
   }
   // Preserve rows still visible anywhere in the result table (all pages).
   // Hidden rows in the input are deliberately fresh candidates again.
-  const visible = new Map(fqIdScoreSorted().map(row => [row.id, row]));
+  const visible = new Map(fqIdScoreSorted(false).map(row => [row.id, row]));
   const queue = [];
   state.rows = candidates.map((id, order) => {
     const existing = visible.get(id);
