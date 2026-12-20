@@ -1347,6 +1347,7 @@
   </div>
 </div>
 
+<script src="score-cache.js?v=1-100h"></script>
 <script>
 
 // Config
@@ -2192,7 +2193,23 @@ function toggleRead(bookId, btn, tab) {
 // Resolved scores live independently from the rendered DOM. Re-rendering after
 // a status/search/category change therefore reuses them instead of fetching
 // the same book again.
-const scoreCache = new Map();       // book_id -> score (including "N/A")
+const scoreCache = typeof FqPersistentScoreCache === 'function'
+  ? new FqPersistentScoreCache({
+    onExternalScore(bookId, score) {
+      considerAutomaticRead(bookId, score);
+      scoreErrors.delete(bookId);
+      deferredScoreIds.delete(bookId);
+      updateScoreBadges(bookId, score);
+      for (const state of qualifiedScoreScans.values()) {
+        if (state.pendingScoreIds?.delete(bookId)) {
+          if (state.errors) state.errors = state.pendingScoreIds.size;
+        }
+        scheduleQualifiedDraw(state);
+      }
+    }
+  })
+  : new Map(); // If the storage script cannot load, retain session-only behavior.
+
 const deferredScoreIds = new Set();
 let scoreSharePhaseDepth = 0;
 let scoreBridgeTailTimer = null;
@@ -5198,7 +5215,8 @@ function refreshScoreTabIndicator() {
 // and transitions from Share API to deferred Bridge without editing their logic.
 setInterval(refreshScoreTabIndicator, 400);
 
-loadConfig();
+// Hydrate valid persisted scores before any list begins requesting scores.
+Promise.resolve(scoreCache.ready).then(loadConfig, loadConfig);
 </script>
 <script src="ranking-utils.js?v=20261023-bulk"></script>
 <script src="ranking-tab.js?v=20261215-dual-view"></script>
