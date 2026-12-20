@@ -1,8 +1,8 @@
 {
-  "update_time": "2026-12-20 07:14:15",
-  "update_date": "2026-12-20",
+  "update_time": "2026-12-21 07:44:52",
+  "update_date": "2026-12-21",
   "category_id": 747,
-  "total_count": 559,
+  "total_count": 560,
   "new_count": 1,
   "books": [
     {
@@ -8184,7 +8184,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2oe39ca48cc8b3e5b4199b5e24a130e34f",
       "last_chapter_time": 1789898014,
       "first_chapter_time": 1787738701,
-      "currentPos": 66,
+      "currentPos": 65,
       "rankPosDiff": 0,
       "read_count": "1862",
       "rankMold": 1
@@ -11458,7 +11458,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2ocfaf26e6695e77958162541f7e0406fd",
       "last_chapter_time": 1796305211,
       "first_chapter_time": 1795443002,
-      "currentPos": 16,
+      "currentPos": 14,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -11800,7 +11800,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2oe5ca361a9dc183c03a8f0c89b06aa929",
       "last_chapter_time": 1797176879,
       "first_chapter_time": 1795531972,
-      "currentPos": 13,
+      "currentPos": 10,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -11842,7 +11842,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o481caea7c24a3048d3bbb0fc387f5f2d",
       "last_chapter_time": 1797116899,
       "first_chapter_time": 1790950580,
-      "currentPos": 71,
+      "currentPos": 69,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -11863,7 +11863,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o285f3150cf577e9f7066a0f1d48dd0f8",
       "last_chapter_time": 1797358653,
       "first_chapter_time": 1796046542,
-      "currentPos": 72,
+      "currentPos": 67,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -11903,7 +11903,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o389b719a6a8f32b6385413d56e331053",
       "last_chapter_time": 1797607450,
       "first_chapter_time": 1795588856,
-      "currentPos": 62,
+      "currentPos": 46,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -11921,7 +11921,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o1a0b86f3c7909c9094cd7bf796397eed",
       "last_chapter_time": 1797309064,
       "first_chapter_time": 1796779261,
-      "currentPos": 69,
+      "currentPos": 66,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -11945,6 +11945,25 @@
       "currentPos": 56,
       "rankPosDiff": 0,
       "rankMold": 1
+    },
+    {
+      "book_id": "7714662511437433918",
+      "book_name": "民国扎纸铺：驼背爹与九阴盲女",
+      "author": "一寸阳光",
+      "tags": [
+        "女频悬疑",
+        "灵异",
+        "民国",
+        "风水秘术"
+      ],
+      "abstract": "民国十七年大旱，饿殍遍野。六岁盲女沈阿梨生来双目蒙翳，被亲爹当成克兄灾星，以三枚沾着坟土腥气的“五帝镇魂钱”，卖给了白河镇结婚十二年绝户的驼背扎纸匠袁老四。\n初入袁家，求子疯魔的养母柳氏信了“抱盲女招贵子”的批言，拿朱砂红绸做新衣，提铁剪刀替她拼命。可八个月后中元夜，柳氏偷服“借阴胎”偏方产下黑血死胎，被断终生绝育。满腔怨毒瞬间倾泻，她撕碎红绸，将阿梨踹进冰冷刺骨的停尸房黑棺底下，日日只给半碗香灰水。\n漫长寒夜里，唯有窝囊驼背的养父袁老四，半夜摸黑钻进停尸房，将贴身捂热的白事供果塞进她嘴里。吞下沾满百家香火的供果后，阿梨蒙翳的盲眼深处骤然燃起幽光——她看不见阳间色，却看透了满镇人心死气与百鬼真名！\n爹扎纸骨，女点血睛。且看停尸房里的受气小瞎子，如何护着驼背老爹，破冥婚、惩恶族、斩邪师，成为号令乱世阴阳的人间酆都主！",
+      "status": "Completed",
+      "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o02301fe2cec7340806c607e6583eae47",
+      "last_chapter_time": 1796214302,
+      "first_chapter_time": 1796444620,
+      "currentPos": 277,
+      "rankPosDiff": 0,
+      "rankMold": 2
     }
   ]
 }
