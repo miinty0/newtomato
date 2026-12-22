@@ -60,11 +60,16 @@ test('Stop releases an unresolved request; retry covers failures and unstarted I
   assert.deepEqual([...retried].sort(),ids.slice(1).sort());
   assert.ok(h.rows().every(row=>row.status==='done' && row.score===8.8));
 });
-test('Lấy score preserves existing visible results and only requests absent, manually hidden or submitted-read IDs',async()=>{
+test('Lấy score keeps current table results but bypasses the shared score cache for new IDs',async()=>{
   const calls=[];
   const h=harness(async id=>{calls.push(id);return full;},ids.slice(0,4));
   await h.ctx.fqIdScoreStart();
   const preserved=h.rows()[0];
+  // The other tabs may already have a 100-hour cached score for every ID.
+  // New ID-tab rows must still use the direct Share result; existing visible
+  // rows must retain the current session result without another request.
+  h.ctx.scoreCache=new Map(ids.map(id=>[id,'7.1']));
+  h.ctx.window.fqShareApiFetchShareInfo=async id=>{calls.push(id);return {...full,score:'9.1'};};
   h.ctx.fqIdScoreHide(ids[1]);
   h.ctx.fqIdScoreToggleRead(ids[2]);
   h.ctx.fqIdScoreSubmitRead();
@@ -74,6 +79,10 @@ test('Lấy score preserves existing visible results and only requests absent, m
   await h.ctx.fqIdScoreStart();
   assert.deepEqual(calls.sort(),[ids[1],ids[2],ids[4]].sort());
   assert.equal(h.rows()[0],preserved);
+  assert.equal(h.rows()[0].score,8.8);
+  assert.equal(h.rows()[3].score,8.8);
+  for (const index of [1,2,4]) assert.equal(h.rows()[index].score,9.1);
+  assert.ok([...h.ctx.scoreCache.values()].every(score=>score==='7.1'));
   assert.deepEqual(h.visible().sort(),ids.slice(0,5).sort());
   calls.length=0;
   await h.ctx.fqIdScoreStart();
