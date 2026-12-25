@@ -520,3 +520,22 @@ test('new filters do not restrict retry or cause a new scan of existing rows', a
   h.ctx.fqIdScoreResetFilters();
   assert.equal(h.visible().length,2);
 });
+
+test('WEB retry recovers chapter years and displays them even for a hidden book without metadata', async()=>{
+  const h=harness(async()=>({score:'N/A',book_info:{}}),ids.slice(0,1));
+  h.ctx.window.fqShareApiFetchBookPage=async()=>({first_chapter_time:1780162915,last_chapter_time:null});
+  await h.ctx.fqIdScoreStart();
+  assert.match(h.el('idscore-results').innerHTML,/Y-Y: chưa lấy đủ/);
+  h.rows()[0].scoreUnavailableBoth=true;
+  h.ctx.fqIdScoreRender();
+  assert.equal(h.el('idscore-retry').disabled,false);
+  let webCalls=0;
+  h.ctx.window.fqShareApiFetchShareInfo=async()=>assert.fail('retry must not call Share API');
+  h.ctx.window.fqShareApiFetchBookPage=async()=>{webCalls++;return {first_chapter_time:1780162915,last_chapter_time:1796195041};};
+  await h.ctx.fqIdScoreStart(true);
+  assert.equal(webCalls,1);
+  assert.match(h.el('idscore-results').innerHTML,/class="book-time notranslate">2026-2026</);
+  assert.doesNotMatch(h.el('idscore-results').innerHTML,/Y-Y: chưa lấy đủ/);
+  assert.equal(h.rows()[0].score,null);
+  assert.equal(h.el('idscore-retry').disabled,true);
+});

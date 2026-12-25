@@ -217,7 +217,7 @@ function fqIdScoreRequest(work, kind = 'id-score') {
 }
 
 function fqIdScoreNeedsRetry(row) {
-  if (row.status === 'done' && row.score === null && row.scoreUnavailableBoth) return false;
+  if (row.status === 'done' && row.score === null && row.scoreUnavailableBoth) return fqIdScoreNeedsYears(row);
   return row.status !== 'done' || row.score == null || fqIdScoreMissingFields(row).length > 0;
 }
 
@@ -352,7 +352,7 @@ function fqIdScoreApplyRetryScore(row, raw) {
 }
 
 function fqIdScoreNeedsYears(row) {
-  return !fqIdScoreMetadataMissing(row) && (row.status === 'done' || row.status === 'error') && fqIdScoreChapterYears(row).some(year => !year);
+  return (row.status === 'done' || row.status === 'error') && fqIdScoreChapterYears(row).some(year => !year);
 }
 
 async function fqIdScoreLoadYears(scoreReady = new Map(), candidates = fqIdScoreSorted(false), stats = null, forceWeb = false) {
@@ -425,7 +425,7 @@ async function fqIdScoreLoadYears(scoreReady = new Map(), candidates = fqIdScore
 }
 
 function fqIdScoreBookHTML(row) {
-  if (fqIdScoreMetadataMissing(row)) return `<a href="https://fanqienovel.com/page/${row.id}" target="_blank" rel="noopener noreferrer">${escapeHTML(row.id)}</a><p style="color:var(--muted);font-size:12px">Chưa có thông tin truyện.</p>`;
+
   const book = row.book || {};
   const cover = fqIdScoreCoverUrl(book.thumb_url);
   const fieldText = value => value && typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value ?? '');
@@ -433,8 +433,9 @@ function fqIdScoreBookHTML(row) {
   const abstract = book.abstract || row.shareInfo?.sub_text || '';
   const [lastYear, firstYear] = fqIdScoreChapterYears(row);
   const years = row.chapterYearsChecked && fqIdScoreNeedsYears(row)
-    ? 'Y-Y: lỗi, truyện ẩn'
+    ? 'Y-Y: chưa lấy đủ'
     : [lastYear, firstYear].filter(Boolean).join('-');
+  if (fqIdScoreMetadataMissing(row)) return `<a href="https://fanqienovel.com/page/${row.id}" target="_blank" rel="noopener noreferrer">${escapeHTML(row.id)}</a><p style="color:var(--muted);font-size:12px">Chưa có thông tin truyện.</p>${years ? `<div class="book-time notranslate">${years}</div>` : ''}`;
   const chapters = Number(book.serial_count) > 1000 ? '+1k' : book.serial_count;
   const status = String(book.creation_status) === '0' ? 'Hoàn thành' : String(book.creation_status) === '1' ? 'Còn tiếp' : book.creation_status;
   const stats = [
