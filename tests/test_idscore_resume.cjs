@@ -422,3 +422,101 @@ test('ordinary tabs use both filters for score candidates and copied IDs; changi
     ctx.storyTypeFilter='derivative';
   }
 });
+
+test('ID-score pagination is synchronized at top and footer; footer navigates to start of table', () => {
+  const h=harness(async()=>full,[]);
+  const rows=Array.from({length:405},(_,i)=>({
+    id:'7569431547728645'+String(i).padStart(3,'0'),order:i,status:'done',score:8.8,display:'8.8',
+    book:full.book_info,categoryGender:0,fullTags:['Tag'],firstChapterYear:'2026',lastChapterYear:'2026'
+  }));
+  h.rows().push(...rows);
+  let scrolls=0;
+  h.el('idscore-pages').scrollIntoView=()=>scrolls++;
+  h.ctx.fqIdScoreRender();
+  assert.match(h.el('idscore-pages').innerHTML,/Trang 1\/3/);
+  assert.match(h.el('idscore-pages-bottom').innerHTML,/Trang 1\/3/);
+  assert.match(h.el('idscore-results').innerHTML,new RegExp(rows[0].id));
+  assert.doesNotMatch(h.el('idscore-results').innerHTML,new RegExp(rows[200].id));
+  h.ctx.fqIdScoreSetPage(2,true);
+  assert.equal(scrolls,1);
+  assert.match(h.el('idscore-pages').innerHTML,/Trang 2\/3/);
+  assert.match(h.el('idscore-pages-bottom').innerHTML,/Trang 2\/3/);
+  assert.match(h.el('idscore-results').innerHTML,new RegExp(rows[200].id));
+  assert.doesNotMatch(h.el('idscore-results').innerHTML,new RegExp(rows[0].id));
+  h.ctx.fqIdScoreSetPage(3);
+  assert.match(h.el('idscore-pages-bottom').innerHTML,/Trang 3\/3/);
+  assert.match(h.el('idscore-results').innerHTML,new RegExp(rows[404].id));
+});
+
+test('tag, result and inclusive score ranges compose, reset pagination, and do not alter scan scope', async () => {
+  const h=harness(async()=>full,[]);
+  const row=(i,score,tags,extra={})=>({
+    id:ids[i],order:i,status:'done',score,display:String(score),book:{...full.book_info,tags:'备用'},
+    categoryGender:0,fullTags:tags,firstChapterYear:'2026',lastChapterYear:'2026',...extra
+  });
+  h.rows().push(
+    row(0,9,['快穿','系统']),row(1,8,['快穿'],{categoryGender:null}),
+    row(2,7.9,['快穿']),row(3,9.1,['快穿']),row(4,8.7,['都市']),
+    row(5,null,['快穿'],{status:'error',error:'HTTP 403'}),
+    row(6,null,['快穿'],{scoreUnavailableBoth:true}),
+    row(7,null,[],{status:'pending'}),
+    row(8,0,[{Name:'零分'}])
+  );
+  h.ctx.fqIdScoreRender();
+  assert.match(h.el('idscore-tag-options').innerHTML,/快穿/);
+  assert.match(h.el('idscore-tag-options').innerHTML,/零分/);
+  h.el('idscore-filter-tag').value='快';
+  h.el('idscore-filter-min').value='8';
+  h.el('idscore-filter-max').value='9';
+  h.ctx.fqIdScoreFilterChange();
+  assert.deepEqual(h.visible(),[ids[0],ids[1]]);
+  h.el('idscore-filter-result').value='gender';
+  h.ctx.fqIdScoreFilterChange();
+  assert.deepEqual(h.visible(),[ids[1]]);
+  assert.equal(h.rows().length,9);
+  assert.equal(h.el('idscore-retry').disabled,false);
+  const copied=[];
+  h.ctx.navigator={clipboard:{writeText:async value=>copied.push(value)}};
+  h.ctx.toast=()=>{};
+  await h.ctx.fqIdScoreCopy(true);
+  assert.deepEqual(copied,[ids[1]+'||8đ']);
+  h.el('idscore-filter-result').value='score-error';
+  h.el('idscore-filter-min').value='';
+  h.el('idscore-filter-max').value='';
+  h.ctx.fqIdScoreFilterChange();
+  assert.deepEqual(h.visible(),[ids[5]]);
+  h.el('idscore-filter-result').value='na';
+  h.ctx.fqIdScoreFilterChange();
+  assert.deepEqual(h.visible(),[ids[6]]);
+  h.ctx.fqIdScoreResetFilters();
+  assert.equal(h.visible().length,9);
+  h.el('idscore-filter-max').value='0';
+  h.ctx.fqIdScoreFilterChange();
+  assert.deepEqual(h.visible(),[ids[8]]);
+  h.el('idscore-filter-min').value='1';
+  h.ctx.fqIdScoreFilterChange();
+  assert.deepEqual(h.visible(),[]);
+  assert.match(h.el('idscore-range-error').textContent,/tối thiểu/);
+  assert.match(h.el('idscore-results').innerHTML,/Không có truyện/);
+  h.ctx.fqIdScoreResetFilters();
+  assert.equal(h.visible().length,9);
+  assert.equal(h.el('idscore-range-error').textContent,'');
+});
+
+test('new filters do not restrict retry or cause a new scan of existing rows', async()=>{
+  const calls=[];
+  const h=harness(async id=>{calls.push(id);return full;},ids.slice(0,2));
+  await h.ctx.fqIdScoreStart();
+  h.rows()[1].categoryGender=null;
+  h.el('idscore-filter-tag').value='no match';
+  h.ctx.fqIdScoreFilterChange();
+  assert.deepEqual(h.visible(),[]);
+  calls.length=0;
+  await h.ctx.fqIdScoreStart();
+  assert.equal(calls.length,0);
+  h.ctx.window.fqShareApiFetchBookPage=async id=>{calls.push(id);return {gender:0,tags:['Tag']};};
+  await h.ctx.fqIdScoreStart(true);
+  assert.deepEqual(calls,[ids[1]]);
+  h.ctx.fqIdScoreResetFilters();
+  assert.equal(h.visible().length,2);
+});

@@ -3,7 +3,7 @@
 const FQ_ID_SCORE_WORKERS = 8;
 const fqIdScoreYearFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Shanghai', year: 'numeric' });
 const fqIdScoreYear = time => fmtTime(time, fqIdScoreYearFormat);
-const fqIdScoreState = { rows: [], running: false, stopped: false, page: 1, timer: null, note: '', phase: '', yearsRunning: false, cleanupPolicy: null, stopSignal: null, unreadOnly: false, retryStats: null };
+const fqIdScoreState = { rows: [], running: false, stopped: false, page: 1, timer: null, note: '', phase: '', yearsRunning: false, cleanupPolicy: null, stopSignal: null, unreadOnly: false, retryStats: null, filters: { tag: '', result: 'all', min: '', max: '' } };
 const fqIdScoreEl = id => document.getElementById('idscore-' + id);
 
 function fqIdScoreParse(text) {
@@ -63,14 +63,88 @@ function fqIdScoreCleanupHidden(row) {
   return true;
 }
 
+function fqIdScoreTags(row) {
+  const tags = [];
+  for (const source of [row.fullTags, row.book?.tags]) {
+    const values = Array.isArray(source) ? source : String(source ?? '').split(/[,，]/);
+    for (const value of values) {
+      const tag = String(typeof value === 'object' ? value?.Name ?? value?.name ?? '' : value ?? '').trim();
+      if (tag) tags.push(tag);
+    }
+  }
+  return [...new Set(tags)];
+}
+
+function fqIdScoreRange() {
+  const { min, max } = fqIdScoreState.filters;
+  const low = min === '' ? null : Number(min);
+  const high = max === '' ? null : Number(max);
+  const invalid = [low, high].some(value => value !== null && (!Number.isFinite(value) || value < 0 || value > 10)) ||
+    (low !== null && high !== null && low > high);
+  return { low, high, invalid };
+}
+
+function fqIdScoreMatchesResult(row, result) {
+  if (result === 'all') return true;
+  if (result === 'retry') return fqIdScoreNeedsRetry(row);
+  if (result === 'score-error') return row.status === 'error';
+  if (result === 'na') return row.status === 'done' && row.score == null;
+  if (result === 'pending') return ['pending', 'loading', 'deferred'].includes(row.status);
+  const missing = row.status === 'done' ? fqIdScoreMissingFields(row) : [];
+  if (result === 'errors') return row.status === 'error' || missing.length > 0;
+  if (result === 'metadata') return missing.length > 0;
+  if (result === 'complete') return row.status === 'done' && row.score != null && !missing.length;
+  return missing.includes(result);
+}
+
 function fqIdScoreMatchesFilters(row) {
   const book = row.book || {};
   if (typeof bookMatchesStoryType === 'function' && !bookMatchesStoryType(book, row.fullTags)) return false;
-  if (typeof statusFilter === 'undefined' || statusFilter === 'all' || statusFilter === 'Hidden') return true;
-  const creation = String(book.creation_status ?? '');
-  const status = creation === '0' ? 'Completed' : creation === '1' ? 'Ongoing' : book.status;
-  return status === statusFilter;
+  if (typeof statusFilter !== 'undefined' && statusFilter !== 'all' && statusFilter !== 'Hidden') {
+    const creation = String(book.creation_status ?? '');
+    const status = creation === '0' ? 'Completed' : creation === '1' ? 'Ongoing' : book.status;
+    if (status !== statusFilter) return false;
+  }
+  const { tag, result } = fqIdScoreState.filters;
+  if (tag && !fqIdScoreTags(row).some(value => value.toLowerCase().includes(tag.toLowerCase()))) return false;
+  if (!fqIdScoreMatchesResult(row, result)) return false;
+  const { low, high, invalid } = fqIdScoreRange();
+  if (invalid) return false;
+  if (low !== null || high !== null) {
+    if (row.status !== 'done' || !Number.isFinite(row.score)) return false;
+    if (low !== null && row.score < low || high !== null && row.score > high) return false;
+  }
+  return true;
 }
+
+function fqIdScoreFilterChange() {
+  const state = fqIdScoreState;
+  state.filters = {
+    tag: (fqIdScoreEl('filter-tag')?.value || '').trim(),
+    result: fqIdScoreEl('filter-result')?.value || 'all',
+    min: fqIdScoreEl('filter-min')?.value ?? '',
+    max: fqIdScoreEl('filter-max')?.value ?? ''
+  };
+  state.page = 1;
+  fqIdScoreRender();
+}
+
+function fqIdScoreResetFilters() {
+  for (const [id, value] of [['filter-tag', ''], ['filter-result', 'all'], ['filter-min', ''], ['filter-max', '']]) {
+    const el = fqIdScoreEl(id);
+    if (el) el.value = value;
+  }
+  fqIdScoreFilterChange();
+}
+
+function fqIdScoreRenderTagOptions(rows) {
+  const list = fqIdScoreEl('tag-options');
+  if (!list) return;
+  const tags = [...new Set(rows.flatMap(fqIdScoreTags))].sort((a, b) => a.localeCompare(b, 'zh'));
+  const html = tags.map(tag => `<option value="${escapeHTML(tag)}"></option>`).join('');
+  if (list.innerHTML !== html) list.innerHTML = html;
+}
+
 function fqIdScoreSorted(applyFilters = true) {
   const group = row => row.status === 'done' ? (row.score === null ? 1 : 0) : row.status === 'error' ? 2 : 3;
   const readCount = row => {
@@ -149,7 +223,9 @@ function fqIdScoreNeedsRetry(row) {
 
 function fqIdScoreCoverFailed(img) {
   const row = fqIdScoreState.rows.find(r => r.id === img.dataset.id);
+  const wasVisible = row && fqIdScoreMatchesFilters(row);
   if (row) row.coverFailed = true;
+  if (row && wasVisible !== fqIdScoreMatchesFilters(row)) fqIdScoreScheduleRender();
   img.style.display = 'none';
   img.nextElementSibling.hidden = false;
   if (!fqIdScoreState.running && row && fqIdScoreNeedsRetry(row)) {
@@ -161,7 +237,9 @@ function fqIdScoreCoverFailed(img) {
 function fqIdScoreCoverLoaded(img) {
   const row = fqIdScoreState.rows.find(r => r.id === img.dataset.id);
   if (row && row.coverFailed) {
+    const wasVisible = fqIdScoreMatchesFilters(row);
     row.coverFailed = false;
+    if (wasVisible !== fqIdScoreMatchesFilters(row)) fqIdScoreScheduleRender();
     fqIdScoreEl('retry').disabled = fqIdScoreState.running || !fqIdScoreSorted(false).some(fqIdScoreNeedsRetry);
     if (fqIdScoreEl('bridge')) fqIdScoreEl('bridge').disabled = fqIdScoreEl('retry').disabled;
   }
@@ -365,9 +443,7 @@ function fqIdScoreBookHTML(row) {
     escapeHTML(fieldText(status)),
     row.categoryGender === 0 ? 'Nữ tần' : row.categoryGender === 1 ? 'Nam tần' : row.categoryGender === 2 ? 'gender=2' : (row.chapterYearsChecked || (!window.fqShareApiFetchBookPage && (row.status === 'done' || row.status === 'error'))) ? 'gender=lỗi' : '',
   ].filter(Boolean).join(' · ');
-  const bookTags = row.fullTags || book.tags;
-  const rawTags = Array.isArray(bookTags) ? bookTags : fieldText(bookTags).split(',').filter(Boolean);
-  const tags = rawTags.map(tag => typeof cleanupTagLabel === 'function' ? cleanupTagLabel(tag) : String(tag)).join(',');
+  const tags = fqIdScoreTags(row).map(tag => typeof cleanupTagLabel === 'function' ? cleanupTagLabel(tag) : String(tag)).join(',');
   return `<div style="display:flex;gap:14px;align-items:flex-start">
     <div style="width:76px;flex-shrink:0">${cover ? `<img src="${escapeHTML(cover)}" alt="Bìa ${escapeHTML(title)}" loading="lazy" referrerpolicy="no-referrer" style="display:block;width:76px;height:108px;object-fit:cover;border-radius:6px;background:var(--tag-bg)" data-id="${escapeHTML(row.id)}" onload="fqIdScoreCoverLoaded(this)" onerror="fqIdScoreCoverFailed(this)"><span hidden>Không tải được bìa</span>` : '<span style="font-size:12px;color:var(--muted)">Chưa có bìa</span>'}</div>
     <div style="flex:1;min-width:0">
@@ -385,6 +461,10 @@ function fqIdScoreRender() {
   const state = fqIdScoreState;
   const allRows = fqIdScoreSorted(false);
   const sorted = allRows.filter(fqIdScoreMatchesFilters);
+  fqIdScoreRenderTagOptions(allRows);
+  const invalidRange = fqIdScoreRange().invalid;
+  const rangeError = fqIdScoreEl('range-error');
+  if (rangeError) rangeError.textContent = invalidRange ? 'Score từ 0–10; điểm tối thiểu không được lớn hơn tối đa.' : '';
   const done = allRows.filter(row => row.status === 'done').length;
   const errors = allRows.filter(row => row.status === 'error').length;
   const pending = allRows.filter(row => row.status === 'pending' || row.status === 'loading' || row.status === 'deferred').length;
@@ -427,11 +507,14 @@ function fqIdScoreRender() {
   const pages = Math.max(1, Math.ceil(sorted.length / 200));
   state.page = Math.min(pages, Math.max(1, state.page));
   const start = (state.page - 1) * 200;
-  fqIdScoreEl('pages').innerHTML = sorted.length ? `<button class="pagination-btn" onclick="fqIdScorePage(-1)" ${state.page === 1 ? 'disabled' : ''}>←</button><span class="pagination-info">Trang ${state.page}/${pages} · ${sorted.length} ID</span><button class="pagination-btn" onclick="fqIdScorePage(1)" ${state.page === pages ? 'disabled' : ''}>→</button>` : '';
+  for (const position of ['pages', 'pages-bottom']) {
+    const el = fqIdScoreEl(position);
+    if (el) el.innerHTML = fqIdScorePaginationHTML(sorted.length, state.page, pages, position === 'pages-bottom');
+  }
   fqIdScoreEl('results').innerHTML = sorted.slice(start, start + 200).map((row, index) => {
     const status = row.status === 'done' ? (row.score === null ? (row.scoreUnavailableBoth ? 'Chưa có điểm (đã thử hai nguồn)' : 'Chưa có điểm – cần thử lại') : fqIdScoreMissingFields(row).length ? 'Thiếu: ' + fqIdScoreMissingFields(row).join(', ') : 'Xong') : row.status === 'error' ? row.error : row.status === 'loading' ? 'Đang lấy…' : row.status === 'deferred' ? 'Chờ Bridge' : 'Chờ';
     return `<tr style="vertical-align:top;border-bottom:1px solid var(--border)"><td style="padding:12px 8px">${start + index + 1}<button type="button" class="btn btn-outline btn-sm" style="display:block;margin-top:8px" onclick="fqIdScoreHide(${htmlJSString(row.id)})" title="Ẩn truyện và bỏ qua khi copy ID">Ẩn</button><button type="button" class="btn-read${pendingRead.idscore.has(row.id) ? ' marked' : ''}" style="display:block;margin-top:8px" onclick="fqIdScoreToggleRead(${htmlJSString(row.id)})" title="Đánh dấu đã đọc">${pendingRead.idscore.has(row.id) ? '✓' : '+'}</button></td><td style="padding:12px 8px;min-width:300px;max-width:750px">${fqIdScoreBookHTML(row)}</td><td style="padding:12px 8px;font-weight:700;white-space:nowrap">${row.status === 'done' ? (row.score === null ? 'N/A' : escapeHTML(row.display)) : '—'}</td><td style="padding:12px 8px;font-size:12px">${escapeHTML(status)}</td></tr>`;
-  }).join('');
+  }).join('') || (allRows.length ? '<tr><td colspan="4" style="text-align:center;padding:24px;color:var(--muted)">Không có truyện phù hợp bộ lọc.</td></tr>' : '');
 }
 
 function fqIdScoreScheduleRender() {
@@ -468,7 +551,28 @@ function fqIdScoreHide(id) {
   fqIdScoreRender();
 }
 
-function fqIdScorePage(delta) { fqIdScoreState.page += delta; fqIdScoreRender(); }
+function fqIdScorePaginationHTML(total, current, pages, footer) {
+  if (!total) return '';
+  const button = (page, label, title, disabled = false, active = false) =>
+    `<button type="button" class="pagination-btn${active ? ' active' : ''}" onclick="fqIdScoreSetPage(${page}, ${footer})" title="${title}" ${disabled ? 'disabled' : ''}${active ? ' aria-current="page"' : ''}>${label}</button>`;
+  const wanted = [...new Set([1, pages, current - 1, current, current + 1])].filter(n => n >= 1 && n <= pages).sort((a,b) => a-b);
+  let buttons = '', previous = 0;
+  for (const page of wanted) {
+    if (previous && page - previous > 1) buttons += '<span class="pagination-ellipsis">…</span>';
+    buttons += button(page, page, 'Trang ' + page, page === current, page === current);
+    previous = page;
+  }
+  return `<span class="pagination-info">Trang ${current}/${pages} · ${total} ID</span>` +
+    button(1, '«', 'Trang đầu', current === 1) + button(current - 1, '‹', 'Trang trước', current === 1) +
+    buttons + button(current + 1, '›', 'Trang sau', current === pages) + button(pages, '»', 'Trang cuối', current === pages);
+}
+
+function fqIdScoreSetPage(page, footer = false) {
+  fqIdScoreState.page = page;
+  fqIdScoreRender();
+  if (footer) fqIdScoreEl('pages')?.scrollIntoView?.({ block: 'start' });
+}
+function fqIdScorePage(delta) { fqIdScoreSetPage(fqIdScoreState.page + delta); }
 function fqIdScoreStop() {
   const state = fqIdScoreState;
   state.stopped = true;

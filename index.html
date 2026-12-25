@@ -207,6 +207,11 @@
   .btn-danger:disabled { opacity: .45; cursor: not-allowed; }
   #idscore-start { max-width: 100%; }
   #idscore-start option { background: var(--surface); color: var(--text); }
+  .idscore-filters { margin: 12px 0; }
+  .idscore-filters input, .idscore-filters select { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border2); border-radius: 8px; padding: 7px 8px; }
+  .idscore-filters #idscore-filter-tag { width: min(190px, 45vw); }
+  .idscore-filters .score-filter-control input[type="number"] { width: 68px; }
+  #idscore-range-error:empty { display: none; }
   .btn-outline {
     background: var(--surface);
     color: var(--text);
@@ -1324,11 +1329,42 @@
       Đã đánh dấu <strong id="idscore-marked-count">0</strong> truyện.
       <button class="btn btn-success btn-sm" onclick="fqIdScoreSubmitRead()">✓ Lưu danh sách đã đọc</button>
     </div>
+    <div class="action-row idscore-filters" aria-label="Bộ lọc hiển thị Score theo ID">
+      <label class="score-filter-control">Tag
+        <input id="idscore-filter-tag" type="search" list="idscore-tag-options" placeholder="Tất cả tag" autocomplete="off" oninput="fqIdScoreFilterChange()" title="Nhập một phần tên tag hoặc chọn tag từ danh sách">
+        <datalist id="idscore-tag-options"></datalist>
+      </label>
+      <label class="score-filter-control">Kết quả
+        <select id="idscore-filter-result" onchange="fqIdScoreFilterChange()">
+          <option value="all">Tất cả</option>
+          <option value="errors">Lỗi / thiếu thông tin</option>
+          <option value="score-error">Lỗi score</option>
+          <option value="metadata">Thiếu thông tin</option>
+          <option value="gender">Thiếu gender</option>
+          <option value="full tag">Thiếu full tag</option>
+          <option value="Y-Y">Thiếu năm chương</option>
+          <option value="ảnh bìa">Lỗi / thiếu bìa</option>
+          <option value="retry">Cần thử lại</option>
+          <option value="na">N/A</option>
+          <option value="pending">Chưa quét xong</option>
+          <option value="complete">Đầy đủ</option>
+        </select>
+      </label>
+      <label class="score-filter-control">Score từ
+        <input id="idscore-filter-min" type="number" min="0" max="10" step="0.1" placeholder="0" oninput="fqIdScoreFilterChange()">
+      </label>
+      <label class="score-filter-control">đến
+        <input id="idscore-filter-max" type="number" min="0" max="10" step="0.1" placeholder="10" oninput="fqIdScoreFilterChange()">
+      </label>
+      <button type="button" class="btn btn-outline btn-sm" onclick="fqIdScoreResetFilters()">Bỏ lọc</button>
+      <span id="idscore-range-error" class="section-meta" role="status" style="color:var(--accent)"></span>
+    </div>
     <div id="idscore-pages" class="pagination"></div>
     <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;text-align:left">
       <thead><tr><th>STT</th><th>Truyện / thông tin API</th><th>Score</th><th>Kết quả</th></tr></thead>
       <tbody id="idscore-results" class="notranslate"></tbody>
     </table></div>
+    <div id="idscore-pages-bottom" class="pagination"></div>
   </div>
 </main>
 
@@ -5220,7 +5256,7 @@ Promise.resolve(scoreCache.ready).then(loadConfig, loadConfig);
 </script>
 <script src="ranking-utils.js?v=20261023-bulk"></script>
 <script src="ranking-tab.js?v=20261215-dual-view"></script>
-<script src="id-score-tab.js?v=26-web-retry"></script>
+<script src="id-score-tab.js?v=27-id-filters"></script>
 <script src="read-removal.js"></script>
 </body>
 </html>
