@@ -1331,7 +1331,7 @@
     </div>
     <div class="action-row idscore-filters" aria-label="Bộ lọc hiển thị Score theo ID">
       <label class="score-filter-control">Tag
-        <input id="idscore-filter-tag" type="search" list="idscore-tag-options" placeholder="Tất cả tag" autocomplete="off" oninput="fqIdScoreFilterChange()" title="Nhập một phần tên tag hoặc chọn tag từ danh sách">
+        <input id="idscore-filter-tag" type="search" list="idscore-tag-options" placeholder="Tất cả tag" autocomplete="off" oninput="fqIdScoreFilterChange()" title="Nhập tên tag tiếng Việt hoặc tiếng Trung, hoặc chọn từ danh sách">
         <datalist id="idscore-tag-options"></datalist>
       </label>
       <label class="score-filter-control">Kết quả
@@ -1348,6 +1348,9 @@
           <option value="na">N/A</option>
           <option value="pending">Chưa quét xong</option>
           <option value="complete">Đầy đủ</option>
+          <option value="complete-0">Đầy đủ – Nữ tần</option>
+          <option value="complete-1">Đầy đủ – Nam tần</option>
+          <option value="complete-2">Đầy đủ – Gender 2</option>
         </select>
       </label>
       <label class="score-filter-control">Score từ
@@ -5178,6 +5181,7 @@ async function initApp() {
   categoryLabel.textContent = 'Đang tải danh mục…';
   try {
     await loadCategoryCatalog();
+    if (typeof fqIdScoreState !== 'undefined' && fqIdScoreState.rows.length) fqIdScoreRender();
     initCatSelect();
     categoryLabel.textContent = '-- Chọn danh mục --';
   } catch (e) {
@@ -5256,7 +5260,7 @@ Promise.resolve(scoreCache.ready).then(loadConfig, loadConfig);
 </script>
 <script src="ranking-utils.js?v=20261023-bulk"></script>
 <script src="ranking-tab.js?v=20261215-dual-view"></script>
-<script src="id-score-tab.js?v=28-source-years"></script>
+<script src="id-score-tab.js?v=29-vi-tags-gender"></script>
 <script src="read-removal.js"></script>
 </body>
 </html>

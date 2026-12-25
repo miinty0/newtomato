@@ -3,7 +3,7 @@
 const FQ_ID_SCORE_WORKERS = 8;
 const fqIdScoreYearFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Shanghai', year: 'numeric' });
 const fqIdScoreYear = time => fmtTime(time, fqIdScoreYearFormat);
-const fqIdScoreState = { rows: [], running: false, stopped: false, page: 1, timer: null, note: '', phase: '', yearsRunning: false, cleanupPolicy: null, stopSignal: null, unreadOnly: false, retryStats: null, filters: { tag: '', result: 'all', min: '', max: '' } };
+const fqIdScoreState = { rows: [], running: false, stopped: false, page: 1, timer: null, note: '', phase: '', yearsRunning: false, cleanupPolicy: null, stopSignal: null, unreadOnly: false, retryStats: null, filters: { tag: '', result: 'all', min: '', max: '' }, tagIds: new Map() };
 const fqIdScoreEl = id => document.getElementById('idscore-' + id);
 
 function fqIdScoreParse(text) {
@@ -75,6 +75,48 @@ function fqIdScoreTags(row) {
   return [...new Set(tags)];
 }
 
+// The index already loads categories_1-2000.json into CATEGORY_NAMES.
+function fqIdScoreRememberCategories(row, categories) {
+  try {
+    if (typeof categories === 'string') categories = JSON.parse(categories);
+  } catch (_) { return; }
+  if (!Array.isArray(categories)) return;
+  for (const category of categories) {
+    const name = String(category?.Name ?? category?.name ?? '').trim();
+    const id = Number(category?.ObjectId ?? category?.object_id ?? category?.id ?? category?.Id);
+    if (!name || !Number.isSafeInteger(id) || id <= 0) continue;
+    if (!row.tagIds) row.tagIds = new Map();
+    row.tagIds.set(name, id);
+    fqIdScoreState.tagIds.set(name, id);
+  }
+}
+
+function fqIdScoreLearnRowTags(row) {
+  const categories = row.book?.category_v2 ?? row.book?.categoryV2;
+  if (row.tagCategorySource !== categories) {
+    row.tagCategorySource = categories;
+    fqIdScoreRememberCategories(row, categories);
+  }
+  if (row.tagBookSource !== row.book?.tags) {
+    row.tagBookSource = row.book?.tags;
+    fqIdScoreRememberCategories(row, row.book?.tags);
+  }
+  if (row.tagFullSource !== row.fullTags) {
+    row.tagFullSource = row.fullTags;
+    fqIdScoreRememberCategories(row, row.fullTags);
+  }
+}
+
+function fqIdScoreTranslatedTag(row, tag) {
+  const id = row.tagIds?.get(tag) ?? fqIdScoreState.tagIds.get(tag);
+  const translated = typeof CATEGORY_NAMES !== 'undefined' && id ? CATEGORY_NAMES[id] : '';
+  return String(translated || tag);
+}
+
+function fqIdScoreNormalizeTag(value) {
+  return String(value ?? '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd');
+}
+
 function fqIdScoreRange() {
   const { min, max } = fqIdScoreState.filters;
   const low = min === '' ? null : Number(min);
@@ -93,7 +135,10 @@ function fqIdScoreMatchesResult(row, result) {
   const missing = row.status === 'done' ? fqIdScoreMissingFields(row) : [];
   if (result === 'errors') return row.status === 'error' || missing.length > 0;
   if (result === 'metadata') return missing.length > 0;
-  if (result === 'complete') return row.status === 'done' && row.score != null && !missing.length;
+  if (result === 'complete' || /^complete-[012]$/.test(result)) {
+    const complete = row.status === 'done' && row.score != null && !missing.length;
+    return complete && (result === 'complete' || row.categoryGender === Number(result.slice(-1)));
+  }
   return missing.includes(result);
 }
 
@@ -106,7 +151,11 @@ function fqIdScoreMatchesFilters(row) {
     if (status !== statusFilter) return false;
   }
   const { tag, result } = fqIdScoreState.filters;
-  if (tag && !fqIdScoreTags(row).some(value => value.toLowerCase().includes(tag.toLowerCase()))) return false;
+  if (tag) {
+    const query = fqIdScoreNormalizeTag(tag);
+    if (!fqIdScoreTags(row).some(value =>
+      fqIdScoreNormalizeTag(value).includes(query) || fqIdScoreNormalizeTag(fqIdScoreTranslatedTag(row, value)).includes(query))) return false;
+  }
   if (!fqIdScoreMatchesResult(row, result)) return false;
   const { low, high, invalid } = fqIdScoreRange();
   if (invalid) return false;
@@ -140,7 +189,7 @@ function fqIdScoreResetFilters() {
 function fqIdScoreRenderTagOptions(rows) {
   const list = fqIdScoreEl('tag-options');
   if (!list) return;
-  const tags = [...new Set(rows.flatMap(fqIdScoreTags))].sort((a, b) => a.localeCompare(b, 'zh'));
+  const tags = [...new Set(rows.flatMap(row => fqIdScoreTags(row).map(tag => fqIdScoreTranslatedTag(row, tag))))].sort((a, b) => a.localeCompare(b, 'vi'));
   const html = tags.map(tag => `<option value="${escapeHTML(tag)}"></option>`).join('');
   if (list.innerHTML !== html) list.innerHTML = html;
 }
@@ -256,6 +305,7 @@ function fqIdScoreMergeMeta(row, response) {
   try {
     const categories = typeof book?.category_v2 === 'string' ? JSON.parse(book.category_v2) : book?.category_v2;
     if (Array.isArray(categories) && categories.length) {
+      fqIdScoreRememberCategories(row, categories);
       const tags = categories.map(c => typeof c?.Name === 'string' ? c.Name.trim() : '').filter(Boolean);
       if (tags.length) row.fullTags = [...new Set([...(row.fullTags || []), ...tags])];
       const counts = [0, 0, 0];
@@ -264,6 +314,7 @@ function fqIdScoreMergeMeta(row, response) {
       if ([0, 1, 2].includes(gender)) row.categoryGender = gender;
     }
   } catch (_) {}
+  fqIdScoreRememberCategories(row, response?.tag_categories);
   const share = response?.share_info || response?.data;
   if (share && typeof share === 'object') row.shareInfo = { ...row.shareInfo, ...Object.fromEntries(Object.entries(share).filter(([, v]) => v != null && String(v).trim() !== '')) };
   const first = Number(book?.first_chapter_time || response?.first_chapter_time);
@@ -383,6 +434,7 @@ async function fqIdScoreLoadYears(scoreReady = new Map(), candidates = fqIdScore
             row.error = 'WEB không có score; thử qua Bridge.';
           }
         }
+        fqIdScoreRememberCategories(row, details?.tag_categories);
         if (Array.isArray(details?.tags) && details.tags.length) row.fullTags = [...new Set([...(row.fullTags || []), ...details.tags])];
         if ([0, 1, 2].includes(details?.gender)) row.categoryGender = details.gender;
         row.fanqieLastYear = fqIdScoreYear(details?.last_chapter_time) || row.fanqieLastYear;
@@ -435,7 +487,12 @@ function fqIdScoreBookHTML(row) {
   const years = row.chapterYearsChecked && fqIdScoreNeedsYears(row)
     ? 'Y-Y: chưa lấy đủ'
     : [lastYear, firstYear].filter(Boolean).join('-');
-  if (fqIdScoreMetadataMissing(row)) return `<a href="https://fanqienovel.com/page/${row.id}" target="_blank" rel="noopener noreferrer">${escapeHTML(row.id)}</a><p style="color:var(--muted);font-size:12px">Chưa có thông tin truyện.</p>${years ? `<div class="book-time notranslate">${years}</div>` : ''}`;
+  fqIdScoreLearnRowTags(row);
+  const tags = fqIdScoreTags(row).map(tag => {
+    const label = fqIdScoreTranslatedTag(row, tag);
+    return typeof cleanupTagLabel === 'function' && cleanupTagLabel(tag) !== tag ? 'Read? ' + label : label;
+  }).join(',');
+  if (fqIdScoreMetadataMissing(row)) return `<a href="https://fanqienovel.com/page/${row.id}" target="_blank" rel="noopener noreferrer">${escapeHTML(row.id)}</a><p style="color:var(--muted);font-size:12px">Chưa có thông tin truyện.</p>${tags ? `<div style="font-size:12px;color:var(--muted)">Tag: ${escapeHTML(tags)}</div>` : ''}${years ? `<div class="book-time notranslate">${years}</div>` : ''}`;
   const chapters = Number(book.serial_count) > 1000 ? '+1k' : book.serial_count;
   const status = String(book.creation_status) === '0' ? 'Hoàn thành' : String(book.creation_status) === '1' ? 'Còn tiếp' : book.creation_status;
   const stats = [
@@ -444,7 +501,7 @@ function fqIdScoreBookHTML(row) {
     escapeHTML(fieldText(status)),
     row.categoryGender === 0 ? 'Nữ tần' : row.categoryGender === 1 ? 'Nam tần' : row.categoryGender === 2 ? 'gender=2' : (row.chapterYearsChecked || (!window.fqShareApiFetchBookPage && (row.status === 'done' || row.status === 'error'))) ? 'gender=lỗi' : '',
   ].filter(Boolean).join(' · ');
-  const tags = fqIdScoreTags(row).map(tag => typeof cleanupTagLabel === 'function' ? cleanupTagLabel(tag) : String(tag)).join(',');
+
   return `<div style="display:flex;gap:14px;align-items:flex-start">
     <div style="width:76px;flex-shrink:0">${cover ? `<img src="${escapeHTML(cover)}" alt="Bìa ${escapeHTML(title)}" loading="lazy" referrerpolicy="no-referrer" style="display:block;width:76px;height:108px;object-fit:cover;border-radius:6px;background:var(--tag-bg)" data-id="${escapeHTML(row.id)}" onload="fqIdScoreCoverLoaded(this)" onerror="fqIdScoreCoverFailed(this)"><span hidden>Không tải được bìa</span>` : '<span style="font-size:12px;color:var(--muted)">Chưa có bìa</span>'}</div>
     <div style="flex:1;min-width:0">
@@ -461,6 +518,7 @@ function fqIdScoreBookHTML(row) {
 function fqIdScoreRender() {
   const state = fqIdScoreState;
   const allRows = fqIdScoreSorted(false);
+  for (const row of allRows) fqIdScoreLearnRowTags(row);
   const sorted = allRows.filter(fqIdScoreMatchesFilters);
   fqIdScoreRenderTagOptions(allRows);
   const invalidRange = fqIdScoreRange().invalid;

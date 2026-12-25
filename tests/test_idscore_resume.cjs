@@ -539,3 +539,43 @@ test('WEB retry recovers chapter years and displays them even for a hidden book 
   assert.equal(h.rows()[0].score,null);
   assert.equal(h.el('idscore-retry').disabled,true);
 });
+
+test('complete result can be filtered by each gender without including incomplete rows', async()=>{
+  const h=harness(async()=>full,ids.slice(0,4));
+  await h.ctx.fqIdScoreStart();
+  h.rows()[0].categoryGender=0;
+  h.rows()[1].categoryGender=1;
+  h.rows()[2].categoryGender=2;
+  h.rows()[3].categoryGender=0;
+  h.rows()[3].coverFailed=true;
+  for (const [mode,expected] of [['complete',[ids[0],ids[1],ids[2]]],['complete-0',[ids[0]]],['complete-1',[ids[1]]],['complete-2',[ids[2]]]]) {
+    h.el('idscore-filter-result').value=mode;
+    h.ctx.fqIdScoreFilterChange();
+    assert.deepEqual(h.visible(),expected);
+  }
+});
+
+test('Vietnamese tag labels use catalog IDs for Share and WEB tags, preserve raw tags and support both search languages',async()=>{
+  const h=harness(async id=>({...full,book_info:{...full.book_info,category_v2:id===ids[0]?
+    [{Name:'快穿',ObjectId:24,Gender:0},{Name:'系统',ObjectId:19,Gender:0}]:
+    [{Name:'未翻译',ObjectId:99999,Gender:1}]}}),ids.slice(0,3));
+  h.ctx.CATEGORY_NAMES={24:'Mau xuyên',19:'Hệ thống',1015:'Nữ tần diễn sinh'};
+  h.ctx.window.fqShareApiFetchBookPage=async id=>id===ids[1]?
+    {tags:['女频衍生'],tag_categories:[{Name:'女频衍生',ObjectId:1015}],gender:1}:
+    id===ids[2]?{tags:['系统'],gender:1}:{};
+  await h.ctx.fqIdScoreStart();
+  const html=h.el('idscore-results').innerHTML;
+  assert.match(html,/Mau xuyên,Hệ thống/);
+  assert.match(html,/Nữ tần diễn sinh/);
+  assert.match(html,/未翻译/);
+  assert.match(h.el('idscore-tag-options').innerHTML,/Hệ thống/);
+  assert.match(h.el('idscore-tag-options').innerHTML,/Mau xuyên/);
+  assert.doesNotMatch(h.el('idscore-tag-options').innerHTML,/快穿|系统|女频衍生/);
+  assert.ok(h.rows()[0].fullTags.includes('快穿'));
+  assert.ok(h.rows()[1].fullTags.includes('女频衍生'));
+  for(const [query,expected] of [['mau xuyen',[ids[0]]],['快穿',[ids[0]]],['he thong',[ids[0],ids[2]]],['系统',[ids[0],ids[2]]],['Nữ tần diễn sinh',[ids[1]]]]) {
+    h.el('idscore-filter-tag').value=query;
+    h.ctx.fqIdScoreFilterChange();
+    assert.deepEqual(h.visible(),expected);
+  }
+});
