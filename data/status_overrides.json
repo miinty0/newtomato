@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-25T06:47:30.850Z",
+  "updated_at": "2026-12-25T07:13:29.283Z",
   "books": {
     "7012223795180080136": {
       "status": "Completed",
@@ -35542,6 +35542,11 @@
       "creation_status": 0,
       "checked_at": "2026-11-23T12:32:08.140Z"
     },
+    "7678695033431673881": {
+      "status": "Completed",
+      "creation_status": 0,
+      "checked_at": "2026-12-25T07:04:53.330Z"
+    },
     "7678704938611903513": {
       "status": "Completed",
       "creation_status": 0,
@@ -39132,6 +39137,11 @@
       "creation_status": 0,
       "checked_at": "2026-11-13T10:44:40.912Z"
     },
+    "7690927803302153240": {
+      "status": "Completed",
+      "creation_status": 0,
+      "checked_at": "2026-12-25T07:11:06.418Z"
+    },
     "7690938868966624280": {
       "status": "Completed",
       "creation_status": 0,
@@ -40527,6 +40537,11 @@
       "creation_status": 0,
       "checked_at": "2026-12-20T04:11:11.309Z"
     },
+    "7696683348118211608": {
+      "status": "Completed",
+      "creation_status": 0,
+      "checked_at": "2026-12-25T06:55:44.334Z"
+    },
     "7696733193004665881": {
       "status": "Completed",
       "creation_status": 0,
@@ -41541,6 +41556,11 @@
       "status": "Completed",
       "creation_status": 0,
       "checked_at": "2026-12-14T13:29:53.104Z"
+    },
+    "7706143958346239000": {
+      "status": "Completed",
+      "creation_status": 0,
+      "checked_at": "2026-12-25T06:59:42.618Z"
     },
     "7706147519876582425": {
       "status": "Completed",
