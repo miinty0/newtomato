@@ -1302,7 +1302,7 @@
   <div id="tab-idscore" class="tab-panel">
     <div class="section-header"><div>
       <div class="section-title">Score theo ID</div>
-      <div class="section-meta">Dán ID hoặc link Fanqie, ngăn bằng xuống dòng, dấu |, dấu phẩy hoặc khoảng trắng. Lấy score: chỉ lấy mới các ID chưa có trong bảng (không dùng cache score 100 giờ của tab khác); giữ nguyên kết quả đã có. Có thể chọn bỏ ID trong read.json và hàng chờ lưu trước khi quét. Ô nhập không bị thay đổi. Thử lại ID lỗi cũng tiếp tục ID chưa quét; dùng Thử qua Bridge khi cần. Tự bỏ ID trùng, vẫn áp dụng cleanup tự động. Chỉ giữ kết quả trong phiên trang này.</div>
+      <div class="section-meta">Dán ID/link Fanqie (xuống dòng, |, dấu phẩy hoặc khoảng trắng). Giữ kết quả đã có; retry qua WEB. Kết quả mất khi tải lại trang.</div>
     </div></div>
     <label for="idscore-input">Danh sách ID / link Fanqie</label>
     <textarea id="idscore-input" rows="8" spellcheck="false" placeholder="7569431547728645182 | 7676513996333124632" style="display:block;width:100%;padding:12px;margin:8px 0 12px;border:1px solid var(--border2);border-radius:var(--radius);font:13px monospace;background:var(--surface);color:var(--text);resize:vertical"></textarea>
@@ -5220,7 +5220,7 @@ Promise.resolve(scoreCache.ready).then(loadConfig, loadConfig);
 </script>
 <script src="ranking-utils.js?v=20261023-bulk"></script>
 <script src="ranking-tab.js?v=20261215-dual-view"></script>
-<script src="id-score-tab.js?v=25-story-type"></script>
+<script src="id-score-tab.js?v=26-web-retry"></script>
 <script src="read-removal.js"></script>
 </body>
 </html>

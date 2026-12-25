@@ -51,7 +51,8 @@ test('Stop releases an unresolved request; retry covers failures and unstarted I
   assert.equal(h.rows()[1].status,'error');
   assert.ok(h.rows().slice(2).every(row=>row.status==='pending'));
   const retried = [];
-  h.ctx.window.fqShareApiFetchShareInfo = async id=>{retried.push(id);return full;};
+  h.ctx.window.fqShareApiFetchShareInfo = async () => assert.fail('retry must not call Share');
+  h.ctx.window.fqShareApiFetchBookPage = async id=>{retried.push(id);return full;};
   const retry = h.ctx.fqIdScoreStart(true);
   await tick();
   // Old requests still count toward the shared cap; completion cannot overwrite new rows.
@@ -91,10 +92,11 @@ test('Lấy score keeps current table results but bypasses the shared score cach
 test('Retry records failed and blank scores as errors and leaves them retryable', async()=>{
   const h=harness(async()=>{throw Error('offline');},ids.slice(0,2));
   await h.ctx.fqIdScoreStart();
-  h.ctx.window.fqShareApiFetchShareInfo=async id=>id===ids[0]?{score:''}:full;
+  h.ctx.window.fqShareApiFetchShareInfo=async()=>assert.fail('retry must not call Share');
+  h.ctx.window.fqShareApiFetchBookPage=async id=>id===ids[0]?{score:''}:full;
   await h.ctx.fqIdScoreStart(true);
   assert.equal(h.rows()[0].status,'error');
-  assert.match(h.rows()[0].error,/Chưa lấy được score/);
+  assert.match(h.rows()[0].error,/WEB không có score/);
   assert.equal(h.rows()[1].status,'done');
   assert.equal(h.el('idscore-retry').disabled,false);
 });
@@ -106,7 +108,8 @@ test('Incremental start does not rerun displayed failed IDs; retry does', async(
   h.el('idscore-input').value=ids.slice(0,3).join('|');
   await h.ctx.fqIdScoreStart();
   assert.deepEqual(calls,[ids[2]]);
-  h.ctx.window.fqShareApiFetchShareInfo=async id=>{calls.push(id);return full;};
+  h.ctx.window.fqShareApiFetchShareInfo=async()=>assert.fail('retry must not call Share');
+  h.ctx.window.fqShareApiFetchBookPage=async id=>{calls.push(id);return full;};
   calls.length=0;
   await h.ctx.fqIdScoreStart(true);
   assert.deepEqual(calls,[ids[0]]);
@@ -217,7 +220,7 @@ test('dropdown unread mode filters fresh read.json and pending reads, preserves 
   assert.deepEqual(h.visible(),[ids[4],ids[5]]);
   assert.equal(h.rows()[0],keep);
   assert.equal(h.el('idscore-input').value,input);
-  assert.match(h.el('idscore-info').textContent,/đã bỏ 4 ID/);
+  assert.match(h.el('idscore-info').textContent,/Đã bỏ 4 ID/);
   // Switch back and previously filtered IDs are eligible again.
   calls.length=0;
   await h.ctx.fqIdScoreChooseStart({value:'all'});
@@ -233,7 +236,7 @@ test('unread-only mode with all IDs read clears results without any score or WEB
   h.ctx.window.fqShareApiFetchBookPage=async()=>{assert.fail('WEB should not run');};
   await h.ctx.fqIdScoreStart(false,false,true);
   assert.equal(h.rows().length,0);
-  assert.match(h.el('idscore-info').textContent,/đã bỏ 2 ID/);
+  assert.match(h.el('idscore-info').textContent,/Đã bỏ 2 ID/);
   assert.equal(h.el('idscore-retry').disabled,true);
 });
 test('unread-only mode never silently scans on missing or invalid read.json',async()=>{
@@ -267,13 +270,14 @@ test('retry inherits unread mode and refreshes read.json before sending requests
   await h.ctx.fqIdScoreStart(false,false,true);
   read=[ids[1]];
   calls.length=0;
-  h.ctx.window.fqShareApiFetchShareInfo=async id=>{calls.push(id);return full;};
+  delete h.ctx.window.fqShareApiFetchShareInfo;
+  h.ctx.window.fqShareApiFetchBookPage=async id=>{calls.push(id);return full;};
   await h.ctx.fqIdScoreStart(true);
   assert.equal(loads,2);
   assert.deepEqual(calls,[ids[0],ids[2]]);
   assert.deepEqual(h.visible(),[ids[0],ids[2]]);
 });
-test('199 gender-only failures retry Share first and preserve known score; no redundant WEB when gender recovers', async()=>{
+test('199 gender-only failures retry WEB directly and preserve known score', async()=>{
   const input=Array.from({length:199},(_,i)=>'7569431547728645'+String(i).padStart(3,'0'));
   const noGender={...full,book_info:{...full.book_info,category_v2:[{Name:'Tag'}]}};
   let shareCalls=0,webCalls=0;
@@ -284,36 +288,47 @@ test('199 gender-only failures retry Share first and preserve known score; no re
   assert.ok(h.rows().every(row=>Array.from(h.ctx.fqIdScoreMissingFields(row)).join(',')==='gender'));
   shareCalls=webCalls=0;
   h.ctx.window.fqShareApiFetchShareInfo=async()=>{shareCalls++;return {...full,score:'9.9'};};
+  h.ctx.window.fqShareApiFetchBookPage=async()=>{webCalls++;return {gender:0,tags:['Tag'],score:'9.9'};};
   await h.ctx.fqIdScoreStart(true);
-  assert.equal(shareCalls,199);
-  assert.equal(webCalls,0);
+  assert.equal(shareCalls,0);
+  assert.equal(webCalls,199);
   assert.ok(h.rows().every(row=>row.categoryGender===0 && row.score===8.8));
   assert.equal(h.el('idscore-retry').disabled,true);
-  assert.match(h.el('idscore-info').textContent,/Share API: 199 đã thử, 199 lấy được gender/);
+  assert.match(h.el('idscore-info').textContent,/WEB: 199\/199 đã thử, \+ 199 gender/);
 });
-test('gender-only retry falls back to WEB for unresolved or failed Share, reports both outcome types',async()=>{
+test('WEB retry errors stay retryable; known scores are preserved',async()=>{
   const noGender={...full,book_info:{...full.book_info,category_v2:[{Name:'Tag'}]}};
   const h=harness(async()=>noGender,ids.slice(0,3));
   h.ctx.window.fqShareApiFetchBookPage=async()=>({tags:['Tag'],gender:null});
   await h.ctx.fqIdScoreStart();
-  h.ctx.window.fqShareApiFetchShareInfo=async id=>{
-    if(id===ids[0])return full;
-    if(id===ids[1])throw Error('HTTP 403');
-    return noGender;
-  };
+  h.ctx.window.fqShareApiFetchShareInfo=async()=>assert.fail('retry must not call Share');
   const web=[];
   h.ctx.window.fqShareApiFetchBookPage=async id=>{
     web.push(id);
-    return {tags:['Tag'],gender:id===ids[1]?1:null};
+    if(id===ids[1])throw Error('HTTP 403');
+    return {tags:['Tag'],gender:id===ids[0]?1:null};
   };
   await h.ctx.fqIdScoreStart(true);
-  assert.deepEqual(web.sort(),ids.slice(1,3));
-  assert.equal(h.rows()[0].categoryGender,0);
-  assert.equal(h.rows()[1].categoryGender,1);
+  assert.deepEqual(web.sort(),ids.slice(0,3));
+  assert.equal(h.rows()[0].categoryGender,1);
+  assert.ok(h.rows().every(row=>row.score===8.8));
   assert.equal(h.ctx.fqIdScoreNeedsRetry(h.rows()[2]),true);
-  assert.match(h.el('idscore-info').textContent,/1 ID cần thử lại/);
-  assert.match(h.el('idscore-info').textContent,/Share API: 3 đã thử, 1 lấy được gender, 1 vẫn thiếu gender, 1 lỗi request/);
-  assert.match(h.el('idscore-info').textContent,/WEB: 2 đã thử, 1 lấy được gender, 1 vẫn thiếu gender, 0 lỗi request/);
+  assert.match(h.el('idscore-info').textContent,/2 thiếu thông tin/);
+  assert.match(h.el('idscore-info').textContent,/WEB: 3\/3 đã thử, 1 lỗi request, \+ 1 gender/);
+  assert.doesNotMatch(h.el('idscore-info').textContent,/Share API|0 N\/A/);
+});
+
+test('WEB without a score leaves failures eligible for explicit Bridge retry',async()=>{
+  const h=harness(async()=>{throw Error('offline');},ids.slice(0,2));
+  await h.ctx.fqIdScoreStart();
+  delete h.ctx.window.fqShareApiFetchShareInfo;
+  h.ctx.window.fqShareApiFetchBookPage=async()=>({gender:0,tags:['Tag']});
+  await h.ctx.fqIdScoreStart(true);
+  assert.ok(h.rows().every(row=>row.status==='error' && row.score===null));
+  assert.equal(h.el('idscore-bridge').disabled,false);
+  h.ctx.window.fqShareApiFetchBridgeMeta=async()=>full;
+  await h.ctx.fqIdScoreStart(true,true);
+  assert.ok(h.rows().every(row=>row.status==='done' && row.score===8.8));
 });
 
 test('story type and status filters compose using tags only, including extra ID-score tags', () => {
@@ -363,6 +378,7 @@ test('ID score filters compose and copy only matched rows, without rescan or ret
   assert.equal(h.rows().length,3);
   // A filtered-out incomplete row remains retryable.
   h.rows()[2].categoryGender=null;
+  h.ctx.window.fqShareApiFetchBookPage=async id=>{calls.push(id);return {gender:0,tags:['都市']};};
   h.ctx.fqIdScoreRender();
   assert.equal(h.el('idscore-retry').disabled,false);
   await h.ctx.fqIdScoreStart(true);
