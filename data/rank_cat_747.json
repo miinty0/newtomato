@@ -1,9 +1,9 @@
 {
-  "update_time": "2026-12-27 07:49:29",
-  "update_date": "2026-12-27",
+  "update_time": "2026-12-28 08:04:36",
+  "update_date": "2026-12-28",
   "category_id": 747,
-  "total_count": 567,
-  "new_count": 3,
+  "total_count": 568,
+  "new_count": 1,
   "books": [
     {
       "book_id": "7613404165309484057",
@@ -2845,7 +2845,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o1f7f22f3b8d5359b28f3d6b8e869cc12",
       "last_chapter_time": 1778302120,
       "first_chapter_time": 1777289099,
-      "currentPos": 280,
+      "currentPos": 256,
       "rankPosDiff": 0,
       "read_count": "3356",
       "rankMold": 2
@@ -10332,7 +10332,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2of6ee0a25d6e392f9a77d52406f15f2da",
       "last_chapter_time": 1793752320,
       "first_chapter_time": 1791869427,
-      "currentPos": 9,
+      "currentPos": 8,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -11432,7 +11432,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o52a0977f0e39057cd51b78f9d7c67419",
       "last_chapter_time": 1796303773,
       "first_chapter_time": 1794159846,
-      "currentPos": 10,
+      "currentPos": 9,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -11492,7 +11492,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o9fe7fd4710060e13c801e24ff926ad50",
       "last_chapter_time": 1796554343,
       "first_chapter_time": 1795741150,
-      "currentPos": 68,
+      "currentPos": 52,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -11794,7 +11794,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2oc41f90fb7e92a3363b4611b668ecf2c5",
       "last_chapter_time": 1797313955,
       "first_chapter_time": 1795600821,
-      "currentPos": 30,
+      "currentPos": 26,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -11816,7 +11816,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o389b719a6a8f32b6385413d56e331053",
       "last_chapter_time": 1797607450,
       "first_chapter_time": 1795588856,
-      "currentPos": 12,
+      "currentPos": 11,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -11874,7 +11874,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o02301fe2cec7340806c607e6583eae47",
       "last_chapter_time": 1796214302,
       "first_chapter_time": 1796444620,
-      "currentPos": 221,
+      "currentPos": 199,
       "rankPosDiff": 0,
       "rankMold": 2
     },
@@ -11895,7 +11895,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o2e0886dc84d1d87e36020389d1c8f9c4",
       "last_chapter_time": 1797868776,
       "first_chapter_time": 1791446933,
-      "currentPos": 11,
+      "currentPos": 10,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -11915,7 +11915,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2od119748f51c0e0ee1c0d10f5818e88b9",
       "last_chapter_time": 1797857020,
       "first_chapter_time": 1796612549,
-      "currentPos": 36,
+      "currentPos": 30,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -11956,7 +11956,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2ob1e1440c7b8f166fb8792dd5abab8077",
       "last_chapter_time": 1797862068,
       "first_chapter_time": 1787711779,
-      "currentPos": 25,
+      "currentPos": 21,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -11975,7 +11975,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2ob9f0465bb2f63d8784178cc0be42ab17",
       "last_chapter_time": 1797856811,
       "first_chapter_time": 1794967931,
-      "currentPos": 48,
+      "currentPos": 36,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -12072,7 +12072,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o04f2a0c070382421ede0b2b0f40ace5a",
       "last_chapter_time": 1798143082,
       "first_chapter_time": 1796469106,
-      "currentPos": 56,
+      "currentPos": 53,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -12089,9 +12089,30 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2ocb9258e6ec5605911dcd65af1ff796cc",
       "last_chapter_time": 1798225469,
       "first_chapter_time": 1797865441,
-      "currentPos": 244,
+      "currentPos": 237,
       "rankPosDiff": 0,
       "rankMold": 2
+    },
+    {
+      "book_id": "7714954940350729240",
+      "book_name": "大唐奇案录：我在衙门做饭那些年",
+      "author": "大白帆",
+      "tags": [
+        "女频悬疑",
+        "系统",
+        "穿越",
+        "推理",
+        "破案",
+        "魂穿"
+      ],
+      "abstract": "法官倪明允被繁重的审理工作压得喘不过气，带着厨神系统穿越到了平行时空的大唐，这里是她从未听过的庆显五年。没想到初来乍到就发现自己被吊在了房梁上，好不容易才被系统附身的俚奴给救下来。两个人原本还幻想着利用原主父母留下的小吃店创业，谁知第二天房子就被收走，两人流落街头。\n原本想找地方借住，谁成想一进门就遇到了四尸命案。好在祸福相依，也正是借着这个机会，她以杂役兼厨娘的身份住进了不夜县县衙。\n在这里她遇到了很好的人，也遇到很多云波诡谲的案子。\n从一个天天坐堂审案的法官，变成了一个打杂的孤女，这个落差不可谓不大。但是这又有什么关系呢，倪明允觉得总归自己是占了便宜了。\n因为自己至少比其他人多活了一次。\n一无所有也并不可怕，她有手有脚的总能闯出一片属于自己的天地。",
+      "status": "Ongoing",
+      "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o288b661bc430a7bcecd58ec564456288",
+      "last_chapter_time": 1798327116,
+      "first_chapter_time": 1796421623,
+      "currentPos": 60,
+      "rankPosDiff": 0,
+      "rankMold": 1
     }
   ]
 }
