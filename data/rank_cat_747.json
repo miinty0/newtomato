@@ -1,9 +1,9 @@
 {
-  "update_time": "2026-12-29 11:26:45",
-  "update_date": "2026-12-29",
+  "update_time": "2026-12-30 09:26:24",
+  "update_date": "2026-12-30",
   "category_id": 747,
-  "total_count": 568,
-  "new_count": 0,
+  "total_count": 569,
+  "new_count": 1,
   "books": [
     {
       "book_id": "7613404165309484057",
@@ -2419,7 +2419,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/136b532c80756dfa9e61635ccc70dab3",
       "last_chapter_time": 1779957534,
       "first_chapter_time": 1736709172,
-      "currentPos": 76,
+      "currentPos": 70,
       "rankPosDiff": 6,
       "read_count": "1231",
       "rankMold": 1
@@ -2845,7 +2845,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o1f7f22f3b8d5359b28f3d6b8e869cc12",
       "last_chapter_time": 1778302120,
       "first_chapter_time": 1777289099,
-      "currentPos": 236,
+      "currentPos": 226,
       "rankPosDiff": 0,
       "read_count": "3356",
       "rankMold": 2
@@ -11253,7 +11253,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o90b50a939d643f304ce2775bf5e40013",
       "last_chapter_time": 1796054147,
       "first_chapter_time": 1718174805,
-      "currentPos": 198,
+      "currentPos": 195,
       "rankPosDiff": 0,
       "rankMold": 2
     },
@@ -11834,7 +11834,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o1a0b86f3c7909c9094cd7bf796397eed",
       "last_chapter_time": 1797309064,
       "first_chapter_time": 1796779261,
-      "currentPos": 63,
+      "currentPos": 61,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -11874,7 +11874,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o02301fe2cec7340806c607e6583eae47",
       "last_chapter_time": 1796214302,
       "first_chapter_time": 1796444620,
-      "currentPos": 191,
+      "currentPos": 182,
       "rankPosDiff": 0,
       "rankMold": 2
     },
@@ -11895,7 +11895,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o2e0886dc84d1d87e36020389d1c8f9c4",
       "last_chapter_time": 1797868776,
       "first_chapter_time": 1791446933,
-      "currentPos": 9,
+      "currentPos": 8,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -11956,7 +11956,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2ob1e1440c7b8f166fb8792dd5abab8077",
       "last_chapter_time": 1797862068,
       "first_chapter_time": 1787711779,
-      "currentPos": 19,
+      "currentPos": 18,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -11975,7 +11975,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2ob9f0465bb2f63d8784178cc0be42ab17",
       "last_chapter_time": 1797856811,
       "first_chapter_time": 1794967931,
-      "currentPos": 29,
+      "currentPos": 24,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -11993,7 +11993,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2oa76cf9bba0c27184f09281b5555bdce2",
       "last_chapter_time": 1797901080,
       "first_chapter_time": 1797237539,
-      "currentPos": 57,
+      "currentPos": 56,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -12035,7 +12035,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2oe352f99f18a4209f5abb1d007d9cd6ea",
       "last_chapter_time": 1796619889,
       "first_chapter_time": 1796727541,
-      "currentPos": 64,
+      "currentPos": 62,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -12053,7 +12053,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o132061803abef66061e73427fbd7d751",
       "last_chapter_time": 1798098408,
       "first_chapter_time": 1796651042,
-      "currentPos": 73,
+      "currentPos": 72,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -12089,7 +12089,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2ocb9258e6ec5605911dcd65af1ff796cc",
       "last_chapter_time": 1798225469,
       "first_chapter_time": 1797865441,
-      "currentPos": 229,
+      "currentPos": 225,
       "rankPosDiff": 0,
       "rankMold": 2
     },
@@ -12110,7 +12110,26 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o288b661bc430a7bcecd58ec564456288",
       "last_chapter_time": 1798327116,
       "first_chapter_time": 1796421623,
-      "currentPos": 37,
+      "currentPos": 35,
+      "rankPosDiff": 0,
+      "rankMold": 1
+    },
+    {
+      "book_id": "7721382833826057240",
+      "book_name": "我给鬼说媒，阎王天天来蹭饭",
+      "author": "廉清卿",
+      "tags": [
+        "女频悬疑",
+        "灵异",
+        "搞笑轻松",
+        "风水秘术"
+      ],
+      "abstract": "【都市灵异+轻松搞笑+单元日常+欢喜冤家+搞钱】\n老城区梧桐巷有间破铺子。\n白天挂白灯箱，叫“一间婚介所”，专治既要又要的奇葩活人相亲客；\n午夜零点亮红字，变身“阴间婚介所”——不收天地银行，只认阳间硬通货，售后硬核不退单！\n\n女鬼深夜来退单：“他每晚飘在我十八楼窗外笑，可我卧室没阳台！”\n江禾淡定合上账本：“你是鬼他也是鬼，不受地心引力管。想让我去平事？加钱。”\n\n江禾本想安安分分给滞留阳间的现代鬼牵线致富，可总有不长眼的脏东西敢砸她招牌、动她客户。\n行，谈感情伤钱，那就拎着黄铜镇尺上门算总账！\n\n直到某夜，一位清贵冷峻的男人路过巷口，走个路就把她价值一万块的售后大单吓跑了。\n江禾冷着脸摊手：“赔钱，或者相亲。”\n自称古董商的殷九爷递上一万现金，目光诚恳地看向后厨：“赔。顺便问下，红烧肉单卖吗？”\n\n江禾一直以为，他只是个爱来蹭饭的体制内老古板。\n直到后来阴差跪满一地……",
+      "status": "Ongoing",
+      "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o084e72d948f011c2475b22a6614f55e1",
+      "last_chapter_time": 1798543807,
+      "first_chapter_time": 1797774854,
+      "currentPos": 74,
       "rankPosDiff": 0,
       "rankMold": 1
     }
