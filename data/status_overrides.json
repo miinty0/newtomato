@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2027-01-02T12:45:17.987Z",
+  "updated_at": "2027-01-02T13:01:12.554Z",
   "books": {
     "7012223795180080136": {
       "status": "Completed",
@@ -12701,6 +12701,11 @@
       "status": "Completed",
       "creation_status": 0,
       "checked_at": "2026-10-23T03:14:57.473Z"
+    },
+    "7624041031087950910": {
+      "status": "Completed",
+      "creation_status": 0,
+      "checked_at": "2027-01-02T13:00:47.425Z"
     },
     "7624041190798674968": {
       "status": "Completed",
@@ -34602,6 +34607,11 @@
       "creation_status": 0,
       "checked_at": "2026-10-26T05:18:56.258Z"
     },
+    "7674299248619293721": {
+      "status": "Completed",
+      "creation_status": 0,
+      "checked_at": "2027-01-02T13:01:03.786Z"
+    },
     "7674313095451249726": {
       "status": "Completed",
       "creation_status": 0,
@@ -36416,6 +36426,11 @@
       "status": "Completed",
       "creation_status": 0,
       "checked_at": "2026-10-23T07:22:34.461Z"
+    },
+    "7679921262285556760": {
+      "status": "Completed",
+      "creation_status": 0,
+      "checked_at": "2027-01-02T13:01:09.766Z"
     },
     "7679989207573466137": {
       "status": "Completed",
@@ -38387,6 +38402,11 @@
       "creation_status": 0,
       "checked_at": "2026-11-23T10:29:07.146Z"
     },
+    "7685513559521905689": {
+      "status": "Completed",
+      "creation_status": 0,
+      "checked_at": "2027-01-02T13:01:09.942Z"
+    },
     "7685544622965148697": {
       "status": "Completed",
       "creation_status": 0,
@@ -40096,6 +40116,11 @@
       "status": "Completed",
       "creation_status": 0,
       "checked_at": "2026-12-25T04:16:54.332Z"
+    },
+    "7691718516294044734": {
+      "status": "Completed",
+      "creation_status": 0,
+      "checked_at": "2027-01-02T13:00:52.370Z"
     },
     "7691726391745727513": {
       "status": "Completed",
@@ -42206,6 +42231,11 @@
       "status": "Completed",
       "creation_status": 0,
       "checked_at": "2026-12-19T14:29:09.299Z"
+    },
+    "7702996595410734142": {
+      "status": "Completed",
+      "creation_status": 0,
+      "checked_at": "2027-01-02T13:00:17.612Z"
     },
     "7703013170587126846": {
       "status": "Completed",
