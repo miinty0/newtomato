@@ -1,9 +1,9 @@
 {
-  "update_time": "2027-01-01 09:30:11",
-  "update_date": "2027-01-01",
+  "update_time": "2027-01-02 09:21:55",
+  "update_date": "2027-01-02",
   "category_id": 747,
-  "total_count": 569,
-  "new_count": 0,
+  "total_count": 571,
+  "new_count": 2,
   "books": [
     {
       "book_id": "7613404165309484057",
@@ -2845,7 +2845,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o1f7f22f3b8d5359b28f3d6b8e869cc12",
       "last_chapter_time": 1778302120,
       "first_chapter_time": 1777289099,
-      "currentPos": 208,
+      "currentPos": 194,
       "rankPosDiff": 0,
       "read_count": "3356",
       "rankMold": 2
@@ -11895,7 +11895,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o2e0886dc84d1d87e36020389d1c8f9c4",
       "last_chapter_time": 1797868776,
       "first_chapter_time": 1791446933,
-      "currentPos": 8,
+      "currentPos": 5,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -11915,7 +11915,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2od119748f51c0e0ee1c0d10f5818e88b9",
       "last_chapter_time": 1797857020,
       "first_chapter_time": 1796612549,
-      "currentPos": 25,
+      "currentPos": 23,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -11956,7 +11956,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2ob1e1440c7b8f166fb8792dd5abab8077",
       "last_chapter_time": 1797862068,
       "first_chapter_time": 1787711779,
-      "currentPos": 9,
+      "currentPos": 3,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -12089,7 +12089,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2ocb9258e6ec5605911dcd65af1ff796cc",
       "last_chapter_time": 1798225469,
       "first_chapter_time": 1797865441,
-      "currentPos": 210,
+      "currentPos": 199,
       "rankPosDiff": 0,
       "rankMold": 2
     },
@@ -12110,7 +12110,7 @@
       "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o288b661bc430a7bcecd58ec564456288",
       "last_chapter_time": 1798327116,
       "first_chapter_time": 1796421623,
-      "currentPos": 34,
+      "currentPos": 28,
       "rankPosDiff": 0,
       "rankMold": 1
     },
@@ -12130,6 +12130,48 @@
       "last_chapter_time": 1798543807,
       "first_chapter_time": 1797774854,
       "currentPos": 66,
+      "rankPosDiff": 0,
+      "rankMold": 1
+    },
+    {
+      "book_id": "7670813815323233304",
+      "book_name": "盗墓：你们才是幼崽呀！",
+      "author": "竹青月白",
+      "tags": [
+        "女频悬疑",
+        "穿越",
+        "盗墓",
+        "精灵",
+        "灵异",
+        "衍生"
+      ],
+      "abstract": "祈灵是麒麟一族万年来的唯一小辈，出众的血脉加上萌萌的外表，是一众长辈们的心头宝，也是万界中的小太阳，突如其来的意外让她掉到了一个陌生的小世界里。\n小哥：流落在外的小麒麟，不放心，带着。\n麟麟表示：(^_-)你才是幼崽呀！我都已经活了几百年了！\n黑瞎子：哎～这哪来的小东西，真是可爱啊！\n麟麟：你是小小东西！虽然长得有点老。\n无邪：想养！带回去应该就不会被催婚了吧！\n麟麟：是我养你才对！我比你大好多好多！\n解雨臣：适合穿粉色的衣服，漂亮！\n麟麟：你也漂亮！是一只漂亮的粉色崽崽！\n王胖子：胖叔给你做饭！保证养得白白胖胖的！\n麟麟：胖胖的崽崽，你真好！我会保护你的！\n盗墓世界的天道：始麒麟幼崽！手慢无！还好我手快！\n众麒麟长辈：我们说了不养了吗！！？\n嫩牛五方：谢谢大佬送来的小麒麟！\n\n主要是为了填补各种意难平！！！！！\n\n【避雷：人物OOC + 养崽 + 大部分原创剧情 + 主角团友情向，作者看盗墓笔记已经是初中的事情了，许多剧情可能会跟剧版混淆，还有自己私设的时间线，此书完全是本人的一时兴起，请不要深究】",
+      "status": "Ongoing",
+      "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2oe0841d6a43987de9ad74de5287670605",
+      "last_chapter_time": 1798513873,
+      "first_chapter_time": 1797257540,
+      "currentPos": 20,
+      "rankPosDiff": 0,
+      "rankMold": 1
+    },
+    {
+      "book_id": "7718147332377676824",
+      "book_name": "盗笔：我其实是个普通人",
+      "author": "风扶窗",
+      "tags": [
+        "女频悬疑",
+        "穿越",
+        "盗墓",
+        "灵异",
+        "衍生",
+        "悬疑恋爱"
+      ],
+      "abstract": "成长+all+ooc\n林嘉木去杭州玩儿的时候穿越了，无奈只好跟着刚认识的吴邪一起了。\n吴邪：我有件事情需要你帮忙，和我去一趟沙漠。\n林嘉木：没问题，帮完忙就不能赶我走了哟。\n黎簇：你更喜欢我还是更喜欢吴邪\n林嘉木：这个嘛……\n张起灵：我见过你，不是在梦里。\n林嘉木：我确定我是在做梦\n解雨臣：我在北京有一栋别墅，你要不要来玩儿\n林嘉木：这难道就是富而不自知的表现吗？\n黑瞎子：我有的时候恨你是个木头。\n林嘉木：有吗？没有吧。\n张海客：你透过我在看谁？\n林嘉木：我不是，我没有！",
+      "status": "Completed",
+      "thumb_url": "https://p6-novel.byteimg.com/thumb/novel-pic/p2o8b8acd83dae5fef5e3cd832f2fe0f46a",
+      "last_chapter_time": 1797026076,
+      "first_chapter_time": 1798201123,
+      "currentPos": 67,
       "rankPosDiff": 0,
       "rankMold": 1
     }
